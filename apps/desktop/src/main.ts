@@ -149,14 +149,14 @@ async function recuperarAdministrador() {
   }
 }
 
-async function guardarCopia() {
-  if (!servidor || !ventana) return;
+async function guardarCopia(): Promise<boolean> {
+  if (!servidor || !ventana) return false;
   const r = await dialog.showSaveDialog(ventana, {
     title: 'Guardar copia de seguridad',
     defaultPath: join(app.getPath('documents'), `egt-copia-${fechaArchivo()}.tar.gz`),
     filters: [{ name: 'Copia de seguridad', extensions: ['gz'] }],
   });
-  if (r.canceled || !r.filePath) return;
+  if (r.canceled || !r.filePath) return false;
   try {
     const copia = await servidor.respaldar();
     await writeFile(r.filePath, Buffer.from(await copia.arrayBuffer()));
@@ -166,9 +166,35 @@ async function guardarCopia() {
       message: 'Copia de seguridad guardada.',
       detail: `${r.filePath}\n\nGuárdela también fuera de este computador (una memoria USB o Google Drive).`,
     });
+    return true;
   } catch (e) {
     dialog.showErrorBox('No se pudo guardar la copia', String(e));
+    return false;
   }
+}
+
+/**
+ * Herramienta de desarrollador: abre en el panel la página para borrar equipos
+ * de prueba. El servidor solo la atiende desde este computador.
+ */
+async function eliminarEquiposPrueba() {
+  if (!servidor || !ventana) return;
+  const r = await dialog.showMessageBox(ventana, {
+    type: 'warning',
+    title: 'Eliminar equipos de prueba',
+    message: 'Antes de borrar, guarde una copia de seguridad.',
+    detail: [
+      'Esta herramienta borra equipos como si nunca se hubieran ingresado, con todo su historial. No se puede deshacer.',
+      '',
+      'Si se equivoca de serial, la única forma de recuperarlo es restaurar una copia de seguridad hecha antes.',
+    ].join('\n'),
+    buttons: ['Guardar copia y continuar', 'Continuar sin copia', 'Cancelar'],
+    defaultId: 0,
+    cancelId: 2,
+  });
+  if (r.response === 2) return;
+  if (r.response === 0 && !(await guardarCopia())) return;
+  await ventana.loadURL(`${servidor.urlLocal}/#/desarrollador/eliminar-equipos`);
 }
 
 async function restaurarCopia() {
@@ -227,6 +253,10 @@ function crearMenu() {
         { type: 'separator' },
         { label: 'Abrir carpeta de datos', click: () => void shell.openPath(app.getPath('userData')) },
         { label: 'Recuperar acceso del administrador…', click: () => void recuperarAdministrador() },
+        {
+          label: 'Herramientas de desarrollador',
+          submenu: [{ label: 'Eliminar equipos de prueba…', click: () => void eliminarEquiposPrueba() }],
+        },
         { type: 'separator' },
         { label: 'Salir', role: 'quit' },
       ],

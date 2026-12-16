@@ -2605,3 +2605,7 @@ a.cifra:hover {
   font-weight: 400;
   color: var(--tinta-suave);
 }
+
+/* Herramienta de desarrollador: eliminar equipos de prueba */
+.confirmar-eliminacion { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.confirmar-eliminacion .campo { max-width: 280px; margin-bottom: 0; }

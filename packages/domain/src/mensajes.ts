@@ -86,6 +86,9 @@ export const MENSAJES = {
   'PROY-MISMO': 'Error: El equipo ya pertenece a ese proyecto.',
   'ID-DUPLICADO': 'Error: Ya existe un registro con ese identificador.',
   'CONFLICTO-NO-ENCONTRADO': 'Error: El conflicto de sincronización no existe o ya fue resuelto.',
+  'DEV-01': 'Error: Las herramientas de desarrollador solo se usan en el computador donde está instalado el programa, con una cuenta de administrador.',
+  'DEV-02': 'Error de validación: escriba entre 1 y 500 seriales.',
+  'DEV-03': 'Error: Para eliminar escriba ELIMINAR en la confirmación.',
   'INTERNO': 'Error: Ocurrió un error inesperado. Intente de nuevo.',
 } as const;
 

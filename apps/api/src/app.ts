@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   ESTADOS_EQUIPO,
@@ -35,6 +35,7 @@ import {
 import { fichaProyecto, listarProyectos } from './consultas/proyectos.ts';
 import { cambiosDesde, conflictosPendientes, marcarConflictoResuelto } from './consultas/sincronizacion.ts';
 import { exigirSesion, rutasPrivadasAuth, rutasPublicasAuth, soloAdmin } from './auth/rutas.ts';
+import { eliminarEquipos, leerSeriales, revisarEliminacion } from './desarrollador/eliminarEquipos.ts';
 
 export const ESTADO_HTTP = {
   VALIDACION: 422,
@@ -64,6 +65,12 @@ export interface OpcionesApp {
   registroRequiereAprobacion?: boolean;
   /** Carpeta con el panel web ya compilado (apps/web/dist). Se sirve en "/". */
   carpetaPanel?: string | null;
+  /**
+   * true → herramientas de desarrollador (eliminar equipos de prueba). Solo
+   * responden a un administrador en el mismo computador (127.0.0.1). Las
+   * activa el programa de escritorio; un servidor en línea no las necesita.
+   */
+  herramientasDesarrollador?: boolean;
 }
 
 /** Valida query/params con Zod y lanza el error de negocio indicado. */
@@ -244,6 +251,30 @@ export function construirApp(db: BaseDatos, opciones: OpcionesApp = {}): Fastify
     app.put('/configuracion/vida-util', { preHandler: soloAdmin }, async (req) => {
       const { tipo, anios } = leer(vidaUtilTipo, req.body, 'VID-01');
       return fijarVidaUtilTipo(db, tipo, anios);
+    });
+
+    // Herramientas de desarrollador: solo un administrador, en el computador del programa.
+    const desdeEsteComputador = (req: { socket: { remoteAddress?: string | undefined } }) =>
+      ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
+    const soloDesarrollador = async (req: FastifyRequest) => {
+      if (!opciones.herramientasDesarrollador || req.usuario?.rol !== 'ADMIN' || !desdeEsteComputador(req)) {
+        throw new ErrorDominio('DEV-01', 'PROHIBIDO');
+      }
+    };
+    const pedidoSeriales = z.object({ seriales: z.string().max(100_000) });
+    app.get('/desarrollador', async (req) => ({
+      disponible: Boolean(opciones.herramientasDesarrollador) && req.usuario?.rol === 'ADMIN' && desdeEsteComputador(req),
+    }));
+    app.post('/desarrollador/eliminar-equipos/revisar', { preHandler: soloDesarrollador }, async (req) => {
+      const { seriales } = leer(pedidoSeriales, req.body, 'DEV-02');
+      return revisarEliminacion(db, leerSeriales(seriales));
+    });
+    app.post('/desarrollador/eliminar-equipos', { preHandler: soloDesarrollador }, async (req) => {
+      const { seriales, confirmacion } = leer(pedidoSeriales.extend({ confirmacion: z.string().max(20) }), req.body, 'DEV-02');
+      if (confirmacion.trim().toUpperCase() !== 'ELIMINAR') throw errorValidacion('DEV-03', [{ campo: 'confirmacion', problema: 'Escriba ELIMINAR' }]);
+      const r = await eliminarEquipos(db, leerSeriales(seriales));
+      req.log.warn({ equipos: r.equipos.length, por: req.usuario?.correo }, 'Equipos de prueba eliminados');
+      return r;
     });
 
     app.get('/equipos', async (req) => {

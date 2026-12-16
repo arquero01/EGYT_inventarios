@@ -18,6 +18,7 @@ import { Articulo, Articulos, IngresoArticulos } from './paginas/Articulos.tsx';
 import { Guia, Guias, NuevaGuia } from './paginas/Guias.tsx';
 import { Cuentas } from './paginas/Cuentas.tsx';
 import { Configuracion } from './paginas/Configuracion.tsx';
+import { EliminarEquiposPrueba } from './paginas/EliminarEquiposPrueba.tsx';
 import { ActualizarEquipos } from './paginas/ActualizarEquipos.tsx';
 import { MiCuenta } from './paginas/MiCuenta.tsx';
 
@@ -62,6 +63,7 @@ function Rutas() {
         <Route path="/guias/:idONumero" element={<Guia />} />
         <Route path="/cuentas" element={<SoloAdmin><Cuentas /></SoloAdmin>} />
         <Route path="/configuracion" element={<SoloAdmin><Configuracion /></SoloAdmin>} />
+        <Route path="/desarrollador/eliminar-equipos" element={<SoloAdmin><EliminarEquiposPrueba /></SoloAdmin>} />
         <Route path="/mi-cuenta" element={<MiCuenta />} />
         {/* Después de entrar, /ingresar y /registro llevan al inicio. */}
         <Route path="*" element={<Navigate to="/" replace />} />

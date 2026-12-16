@@ -31,7 +31,8 @@ export interface ResultadoComando {
  * cambios (sync) nunca se salta una fila. Para el volumen de la empresa
  * (decenas de operaciones por minuto) esto no es un cuello de botella.
  */
-const LLAVE_ESCRITURA = 731_0001;
+/** Candado de escritura: todas las operaciones que cambian equipos lo toman. */
+export const LLAVE_ESCRITURA = 731_0001;
 
 type FilaComando = typeof comandos.$inferSelect;
 

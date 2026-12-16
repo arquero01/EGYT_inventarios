@@ -27,7 +27,7 @@ export const ADMIN_PRUEBAS = { nombre: 'Administradora Pruebas', correo: 'admin@
  * tienen que preocuparse por la sesión.
  */
 export async function crearEntorno(
-  opciones: Pick<OpcionesApp, 'registroRequiereAprobacion'> & { sesion?: boolean } = {},
+  opciones: Pick<OpcionesApp, 'registroRequiereAprobacion' | 'herramientasDesarrollador'> & { sesion?: boolean } = {},
 ): Promise<Entorno> {
   const url = process.env.TEST_DATABASE_URL ?? 'pglite:memoria';
   const conexion = await conectar(url);
@@ -35,7 +35,10 @@ export async function crearEntorno(
     await conexion.ejecutarScript('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   }
   await migrar(conexion);
-  const app = construirApp(conexion.db, { registroRequiereAprobacion: opciones.registroRequiereAprobacion ?? false });
+  const app = construirApp(conexion.db, {
+    registroRequiereAprobacion: opciones.registroRequiereAprobacion ?? false,
+    herramientasDesarrollador: opciones.herramientasDesarrollador ?? false,
+  });
   await app.ready();
   const original = app.inject.bind(app) as (o: InjectOptions) => ReturnType<FastifyInstance['inject']>;
   let token = '';

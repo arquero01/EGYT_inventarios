@@ -76,6 +76,8 @@ export async function iniciarServidorLocal(opciones: OpcionesServidorLocal): Pro
       logger: false,
       carpetaPanel: opciones.carpetaPanel,
       registroRequiereAprobacion: opciones.registroRequiereAprobacion ?? true,
+      // Solo responden en este computador (los celulares llegan por la red y no las ven).
+      herramientasDesarrollador: true,
     });
     const puerto = await escuchar(app, opciones.puerto ?? 3000);
     let cerrado = false;
