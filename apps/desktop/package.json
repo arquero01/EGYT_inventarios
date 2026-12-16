@@ -1,7 +1,7 @@
 {
   "name": "@egt/desktop",
   "productName": "EGT Inventario",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Aplicación de escritorio de eg&t: el computador guarda los datos y sirve el panel y la app.",
