@@ -41,6 +41,8 @@ export function EditarEquipo({ hoja, alCerrar, alTerminar }: { hoja: HojaDeVida;
     unidad: texto(e.unidad),
     zona: texto(e.zona),
     garantiaHasta: texto(e.garantiaHasta),
+    fechaFabricacion: texto(e.fechaFabricacion),
+    vidaUtilAnios: e.vidaUtil && !e.vidaUtil.delTipo ? numeroATexto(e.vidaUtil.anios) : '',
     valorPagado: numeroATexto(hoja.valorPagado),
     proveedor: texto(hoja.compra?.proveedor),
     nit: texto(hoja.compra?.nit),
@@ -72,6 +74,13 @@ export function EditarEquipo({ hoja, alCerrar, alTerminar }: { hoja: HojaDeVida;
       p.unidad = v.unidad || null;
     }
     if (cambio('garantiaHasta')) p.garantiaHasta = v.garantiaHasta || null;
+    if (cambio('fechaFabricacion')) p.fechaFabricacion = v.fechaFabricacion || null;
+    if (cambio('vidaUtilAnios')) {
+      // Vacío: vuelve a la vida útil de su tipo.
+      const n = v.vidaUtilAnios.trim() ? textoANumero(v.vidaUtilAnios) : null;
+      if (Number.isNaN(n)) return 'vidaUtilAnios';
+      p.vidaUtilAnios = n;
+    }
     if (cambio('valorPagado')) {
       const n = textoANumero(v.valorPagado);
       if (Number.isNaN(n)) return 'valorPagado';
@@ -127,6 +136,8 @@ export function EditarEquipo({ hoja, alCerrar, alTerminar }: { hoja: HojaDeVida;
     'unidad',
     'zona',
     'garantiaHasta',
+    'fechaFabricacion',
+    'vidaUtilAnios',
     'valorPagado',
     'compra',
     'usuario',
@@ -196,6 +207,16 @@ export function EditarEquipo({ hoja, alCerrar, alTerminar }: { hoja: HojaDeVida;
           <div className="rejilla-campos">
             <Campo etiqueta="Zona (centro de costos)" valor={v.zona} alCambiar={cambiar('zona')} error={f.errorDe('zona')} />
             <Campo etiqueta="Fin de la garantía" tipo="date" valor={v.garantiaHasta} alCambiar={cambiar('garantiaHasta')} error={f.errorDe('garantiaHasta')} />
+            <Campo etiqueta="Fecha de fabricación" tipo="date" valor={v.fechaFabricacion} alCambiar={cambiar('fechaFabricacion')} error={f.errorDe('fechaFabricacion')} />
+            <Campo
+              etiqueta="Vida útil (años)"
+              valor={v.vidaUtilAnios}
+              alCambiar={cambiar('vidaUtilAnios')}
+              error={f.errorDe('vidaUtilAnios')}
+              modoTeclado="decimal"
+              marcador={e.vidaUtil?.delTipo && e.vidaUtil.anios != null ? `${e.vidaUtil.anios} (la de su tipo)` : undefined}
+              ayuda="Vacío: usa la vida útil de su tipo."
+            />
           </div>
         </fieldset>
 

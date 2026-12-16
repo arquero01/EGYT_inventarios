@@ -9,6 +9,8 @@ import {
   MENSAJES,
   TIPOS_ENTREGA,
   TIPOS_EQUIPO,
+  VIDA_UTIL_MAXIMA,
+  VIDA_UTIL_MINIMA,
   TIPOS_MOVIMIENTO,
   UBICACIONES,
   errorValidacion,
@@ -19,6 +21,7 @@ import type { BaseDatos } from './db/cliente.ts';
 import { ejecutarComando, traducirError } from './comandos/ejecutor.ts';
 import { ESTADOS_GARANTIA, hojaDeVida, listarEquipos, listarZonas } from './consultas/equipos.ts';
 import { fichaUsuarioFinal, listarUsuariosFinales, resumenUsuariosFinales, ubicarZona } from './consultas/usuariosFinales.ts';
+import { fijarVidaUtilTipo, valorInventario, vidaUtilPorTipo } from './consultas/valor.ts';
 import { resumenInventario, stockPorTipo } from './consultas/inventario.ts';
 import {
   detalleBodega,
@@ -88,6 +91,7 @@ const filtrosEquipos = z.object({
   pendientes: z.enum(['si', 'no']).optional().transform((v) => v === 'si'),
   sinProyecto: z.enum(['si', 'no']).optional().transform((v) => v === 'si'),
   verificar: z.enum(['si', 'no']).optional().transform((v) => v === 'si'),
+  vidaUtil: z.enum(['PROXIMA', 'CUMPLIDA'], { error: 'Debe ser PROXIMA o CUMPLIDA' }).optional(),
   entrega: z.enum(TIPOS_ENTREGA, { error: `Debe ser ${TIPOS_ENTREGA.join(', ')}` }).optional(),
   q: z.string().optional(),
   pagina: z.coerce.number().int().min(1).default(1),
@@ -105,6 +109,11 @@ const filtrosUsuarios = z.object({
   porPagina: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+const filtroValor = z.object({ proyectoId: z.uuid().optional(), bodegaId: z.uuid().optional() });
+const vidaUtilTipo = z.object({
+  tipo: z.enum(TIPOS_EQUIPO, { error: 'Tipo de equipo no permitido' }),
+  anios: z.coerce.number().min(VIDA_UTIL_MINIMA).max(VIDA_UTIL_MAXIMA),
+});
 const ubicacionZona = z.object({
   zona: z.string().trim().min(1).max(120),
   municipioCodigo: z.string().regex(/^\d{5}$/).nullable(),
@@ -227,6 +236,15 @@ export function construirApp(db: BaseDatos, opciones: OpcionesApp = {}): Fastify
 
     app.get('/inventario/resumen', async () => resumenInventario(db));
     app.get('/inventario/stock-por-tipo', async () => stockPorTipo(db));
+    // Inventario por valor (de compra y actual según la vida útil); filtrable por proyecto o bodega.
+    app.get('/inventario/valor', async (req) => valorInventario(db, leer(filtroValor, req.query, 'RF-23')));
+
+    // Vida útil que usan por defecto los equipos de cada tipo (la cambia el administrador).
+    app.get('/configuracion/vida-util', async () => vidaUtilPorTipo(db));
+    app.put('/configuracion/vida-util', { preHandler: soloAdmin }, async (req) => {
+      const { tipo, anios } = leer(vidaUtilTipo, req.body, 'VID-01');
+      return fijarVidaUtilTipo(db, tipo, anios);
+    });
 
     app.get('/equipos', async (req) => {
       const query = req.query as Record<string, unknown>;

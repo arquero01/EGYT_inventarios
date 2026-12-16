@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { NOMBRE_MOVIMIENTO, NOMBRE_ESTADO, NOMBRE_TIPO_ENTREGA, type Accion, type TipoComando } from '@egt/domain';
+import { NOMBRE_ESTADO_VIDA_UTIL, NOMBRE_INICIO_VIDA_UTIL, NOMBRE_MOVIMIENTO, NOMBRE_ESTADO, NOMBRE_TIPO_ENTREGA, type Accion, type TipoComando } from '@egt/domain';
 import { nuevoId } from '../api.ts';
 import { cantidad, fecha, fechaHora, hoy, pesos } from '../formato.ts';
 import { useEsAdmin, useFormulario, useLectura, useSesion } from '../ganchos.ts';
@@ -96,6 +96,8 @@ export function Equipo() {
                   ['Fecha de compra', d.compra?.fechaCompra ? fecha(d.compra.fechaCompra) : <PorCompletar />],
                   ['Valor pagado', d.valorPagado != null ? pesos(d.valorPagado) : <PorCompletar />],
                   ['Garantía', <Garantia hasta={e.garantiaHasta} estado={e.garantia} />],
+                  ['Fecha de fabricación', e.fechaFabricacion ? fecha(e.fechaFabricacion) : <span className="suave">Sin registrar</span>],
+                  ...vidaUtilPares(e, d.valorPagado),
                 ]}
               />
             </div>
@@ -234,6 +236,45 @@ const ORIGEN_SERIAL = {
 
 function PorCompletar() {
   return <span className="pendiente-dato">Por completar</span>;
+}
+
+/** Vida útil, fin de vida útil y valor actual estimado. */
+function vidaUtilPares(e: HojaDeVida['equipo'], valorPagado: number | null): [string, ReactNode][] {
+  const v = e.vidaUtil;
+  if (!v || v.anios == null) return [['Vida útil', <span className="suave">Sin definir</span>]];
+  const anios = `${cantidad(v.anios)} ${v.anios === 1 ? 'año' : 'años'}`;
+  return [
+    [
+      'Vida útil',
+      <>
+        {anios}
+        <span className="secundaria">{v.delTipo ? `La de su tipo (${e.tipoNombre.toLowerCase()}); se cambia en Configuración` : 'Propia de este equipo'}</span>
+      </>,
+    ],
+    [
+      'Fin de vida útil',
+      <>
+        {fecha(v.fin)}{' '}
+        {v.estado ? (
+          <span className={`insignia ${v.estado === 'VIGENTE' ? 'INSTALADO' : v.estado === 'PROXIMA' ? 'EN_MANTENIMIENTO' : 'DADO_DE_BAJA'}`}>
+            {NOMBRE_ESTADO_VIDA_UTIL[v.estado].toLowerCase()}
+          </span>
+        ) : null}
+        <span className="secundaria">Contada desde la {NOMBRE_INICIO_VIDA_UTIL[v.inicioDesde]} ({fecha(v.inicio)})</span>
+      </>,
+    ],
+    [
+      'Valor actual estimado',
+      valorPagado == null ? (
+        <span className="suave">Sin valor pagado registrado</span>
+      ) : (
+        <>
+          {pesos(v.valorActual)}
+          <span className="secundaria">Depreciación en línea recta sobre {pesos(valorPagado)}</span>
+        </>
+      ),
+    ],
+  ];
 }
 
 const TEXTO_GARANTIA = { VIGENTE: 'vigente', POR_VENCER: 'por vencer', VENCIDA: 'vencida', SIN_DATO: '' } as const;

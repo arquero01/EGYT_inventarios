@@ -198,7 +198,8 @@ export function Importar() {
           <p>
             Use la plantilla, o su propia hoja con columnas de nombres parecidos. Desde Google Sheets: <b>Archivo → Descargar → Microsoft Excel (.xlsx)</b>.
             Si el serial viene vacío, el sistema asigna uno de la empresa. También puede subir directamente el archivo de inventario de la empresa
-            (el de la hoja «Histórico»): el sistema lo reconoce solo.
+            (el de la hoja «Histórico»): el sistema lo reconoce solo. ¿Los equipos ya están en el sistema y solo quiere completar su fecha de fabricación,
+            vida útil o valor? Use <Link to="/equipos/actualizar">Actualizar datos desde Excel</Link>.
           </p>
           <Boton variante="secundario" icono="guias" onClick={() => void descargarPlantilla()} disabled={!lugaresListos}>
             Descargar plantilla

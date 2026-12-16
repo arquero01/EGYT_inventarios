@@ -22,6 +22,7 @@ const TRAZOS = {
   lapiz: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   intercambio: 'M4 8h13l-3-3M20 16H7l3 3',
   menos: 'M5 12h14',
+  ajustes: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   encuadrar: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   imprimir: 'M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z',
 } as const;

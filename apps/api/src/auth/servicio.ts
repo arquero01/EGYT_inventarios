@@ -212,3 +212,31 @@ export async function rechazarCuenta(db: BaseDatos, id: string) {
 export async function limpiarSesionesVencidas(db: BaseDatos) {
   await db.delete(sesiones).where(sql`${sesiones.expiraEn} < now()`);
 }
+
+/**
+ * Recuperar el acceso cuando nadie recuerda la contraseña de la cuenta
+ * principal. No hay ruta HTTP para esto a propósito: solo se puede hacer
+ * desde el computador donde están los datos (menú del programa de escritorio
+ * o `pnpm --filter @egt/api recuperar-admin` en un servidor). Genera una
+ * contraseña temporal, deja la cuenta activa y administradora, y cierra sus
+ * sesiones abiertas.
+ */
+export async function recuperarCuentaPrincipal(db: BaseDatos) {
+  const [principal] = await db.select().from(usuarios).where(eq(usuarios.principal, true));
+  // Sin cuenta principal marcada (base muy antigua): el administrador más antiguo.
+  const objetivo =
+    principal ??
+    (await db.select().from(usuarios).where(eq(usuarios.rol, 'ADMIN')).orderBy(asc(usuarios.creadoEn)).limit(1))[0];
+  if (!objetivo) throw errorNoEncontrado('AUTH-12');
+  const temporal = contrasenaTemporal();
+  const huella = await cifrarContrasena(temporal);
+  return db.transaction(async (tx) => {
+    const [u] = await tx
+      .update(usuarios)
+      .set({ contrasenaHash: huella, rol: 'ADMIN', activo: true, actualizadoEn: new Date() })
+      .where(eq(usuarios.id, objetivo.id))
+      .returning();
+    await tx.delete(sesiones).where(eq(sesiones.usuarioId, objetivo.id));
+    return { usuario: publico(u!), contrasenaTemporal: temporal };
+  });
+}

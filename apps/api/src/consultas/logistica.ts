@@ -11,7 +11,7 @@ import {
   type TipoMovimiento,
 } from '@egt/domain';
 import type { Ejecutor } from '../db/cliente.ts';
-import { articulos, bodegas, compras, equipos, existencias, movimientoItems, movimientos, proyectos } from '../db/esquema.ts';
+import { articulos, bodegas, compras, equipos, equiposVida, existencias, movimientoItems, movimientos, proyectos } from '../db/esquema.ts';
 
 const aviso = (codigo: 'RL-09' | 'RL-10' | 'RL-11') => ({ aviso: { codigo, mensaje: MENSAJES[codigo] } });
 
@@ -25,13 +25,14 @@ export async function listarBodegas(db: Ejecutor) {
     .select({
       bodega: bodegas,
       equipos: sql<number>`(SELECT count(*)::int FROM equipos e WHERE e.bodega_id = "bodegas"."id")`,
+      valorActual: sql<number>`(SELECT coalesce(sum(ev.valor_actual), 0)::float8 FROM equipos e JOIN equipos_vida ev ON ev.equipo_id = e.id WHERE e.bodega_id = "bodegas"."id" AND e.estado <> 'DADO_DE_BAJA')`,
       articulos: sql<number>`(SELECT count(*)::int FROM existencias x WHERE x.bodega_id = "bodegas"."id" AND x.cantidad > 0)`,
     })
     .from(bodegas)
     .where(eq(bodegas.activa, true))
     .orderBy(asc(bodegas.nombre));
   return {
-    datos: filas.map(({ bodega: b, equipos: e, articulos: a }) => ({
+    datos: filas.map(({ bodega: b, equipos: e, articulos: a, valorActual: v }) => ({
       id: b.id,
       nombre: b.nombre,
       municipio: b.municipio,
@@ -39,6 +40,8 @@ export async function listarBodegas(db: Ejecutor) {
       direccion: b.direccion,
       equipos: e,
       articulos: a,
+      /** Valor actual estimado de los equipos de la bodega (sin los dados de baja). */
+      valorActual: Number(v),
     })),
   };
 }
@@ -58,6 +61,8 @@ interface Especificacion {
   cantidad: number;
   porEstado: Partial<Record<EstadoEquipo, number>>;
   valorTotal: number;
+  /** Valor actual estimado según la vida útil (suma de los que tienen valor). */
+  valorActual: number;
   conValor: number;
   equipos: Record<string, unknown>[];
 }
@@ -99,10 +104,15 @@ export async function detalleBodega(db: Ejecutor, bodegaId: string) {
       garantiaHasta: equipos.garantiaHasta,
       valorPagado: equipos.valorPagado,
       fechaIngreso: equipos.fechaIngreso,
+      fechaFabricacion: equipos.fechaFabricacion,
       proyecto: proyectos.nombre,
+      valorActual: equiposVida.valorActual,
+      finVidaUtil: equiposVida.fin,
+      estadoVida: equiposVida.estadoVida,
     })
     .from(equipos)
     .leftJoin(proyectos, eq(proyectos.id, equipos.proyectoId))
+    .leftJoin(equiposVida, eq(equiposVida.equipoId, equipos.id))
     .where(eq(equipos.bodegaId, bodegaId))
     .orderBy(asc(equipos.tipo), asc(equipos.marca), asc(equipos.modelo), asc(equipos.potencia), asc(equipos.serial))
     .limit(UNIDADES_EN_BODEGA);
@@ -123,6 +133,7 @@ export async function detalleBodega(db: Ejecutor, bodegaId: string) {
         cantidad: 0,
         porEstado: {},
         valorTotal: 0,
+        valorActual: 0,
         conValor: 0,
         equipos: [],
       } satisfies Especificacion);
@@ -130,6 +141,7 @@ export async function detalleBodega(db: Ejecutor, bodegaId: string) {
     g.porEstado[u.estado] = (g.porEstado[u.estado] ?? 0) + 1;
     if (u.valorPagado !== null) {
       g.valorTotal += u.valorPagado;
+      g.valorActual += Number(u.valorActual ?? 0);
       g.conValor++;
     }
     const { tipo: _t, marca: _m, modelo: _o, potencia: _p, unidad: _u, ...resto } = u;

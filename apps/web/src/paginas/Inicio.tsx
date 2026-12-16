@@ -9,6 +9,7 @@ import type {
   ResumenInventario,
   StockPorTipo,
   UsuarioEnLista,
+  ValorInventario,
 } from "../tipos.ts";
 import {
   Aviso,
@@ -21,9 +22,15 @@ import {
 import { Pagina } from "../ui/componentes.tsx";
 import {
   ListaGuias,
+  ListaValor,
   ListaZonas,
+  NotaValor,
   RepartoEquipos,
+  RepartoValor,
+  SelectorVista,
   TablaPorTipo,
+  TablaValorPorTipo,
+  useVista,
 } from "../ui/Tablero.tsx";
 
 export function Inicio() {
@@ -34,6 +41,10 @@ export function Inicio() {
     "/zonas",
   );
   const esAdmin = useEsAdmin();
+  const [ver, setVer] = useVista();
+  const valor = useLectura<ValorInventario>(
+    ver === "valor" ? "/inventario/valor" : null,
+  );
 
   return (
     <Pagina
@@ -65,40 +76,100 @@ export function Inicio() {
               equipos que llegan del proveedor.
             </Vacio>
           ) : (
-            <RepartoEquipos r={r} />
+            <>
+              <SelectorVista ver={ver} alCambiar={setVer} />
+              {ver === "valor" ? (
+                <Lectura estado={valor}>
+                  {(v) => <RepartoValor v={v} />}
+                </Lectura>
+              ) : (
+                <RepartoEquipos r={r} />
+              )}
+            </>
           )
         }
       </Lectura>
 
       {esAdmin ? <PendientesAdmin /> : null}
 
-      <div className="columnas">
-        <Seccion titulo="Equipos por tipo">
-          <Lectura estado={stock}>
-            {(s) => <TablaPorTipo datos={s.datos} />}
-          </Lectura>
-          <p className="suave nota-stock">
-            <b>En stock</b> son los equipos disponibles para instalar. Los del
-            inventario histórico ya están entregados a sus usuarios, por eso
-            cuentan como instalados.
-          </p>
-        </Seccion>
-
-        <div>
-          {zonas.datos && zonas.datos.datos.length > 0 ? (
-            <Seccion titulo="Equipos por zona">
-              <ListaZonas datos={zonas.datos.datos} />
-            </Seccion>
-          ) : null}
-
-          <Seccion
-            titulo="Últimas guías"
-            accion={<Link to="/guias">Ver todas</Link>}
-          >
-            <Lectura estado={guias}>{(g) => <ListaGuias guias={g} />}</Lectura>
+      {ver === "valor" ? (
+        <>
+          <Seccion titulo="Valor por tipo de equipo">
+            <Lectura estado={valor}>
+              {(v) => <TablaValorPorTipo datos={v.porTipo} />}
+            </Lectura>
+            <NotaValor />
           </Seccion>
+          <div className="columnas">
+            <Seccion titulo="Valor por zona">
+              {valor.datos ? (
+                <ListaValor
+                  datos={valor.datos.porZona.map((z) => ({
+                    ...z,
+                    clave: z.zona,
+                    nombre: z.zona,
+                  }))}
+                  enlaceDe={(zona) =>
+                    `/inventario?zona=${encodeURIComponent(zona)}`
+                  }
+                />
+              ) : null}
+            </Seccion>
+            <div>
+              {valor.datos && valor.datos.porBodega.length > 0 ? (
+                <Seccion titulo="Valor por PAC">
+                  <ListaValor
+                    datos={valor.datos.porBodega.map((b) => ({
+                      ...b,
+                      clave: b.id,
+                      detalle: b.municipio,
+                    }))}
+                    enlaceDe={(id) => `/bodegas/${id}`}
+                  />
+                </Seccion>
+              ) : null}
+              <Seccion
+                titulo="Últimas guías"
+                accion={<Link to="/guias">Ver todas</Link>}
+              >
+                <Lectura estado={guias}>
+                  {(g) => <ListaGuias guias={g} />}
+                </Lectura>
+              </Seccion>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="columnas">
+          <Seccion titulo="Equipos por tipo">
+            <Lectura estado={stock}>
+              {(s) => <TablaPorTipo datos={s.datos} />}
+            </Lectura>
+            <p className="suave nota-stock">
+              <b>En stock</b> son los equipos disponibles para instalar. Los
+              del inventario histórico ya están entregados a sus usuarios, por
+              eso cuentan como instalados.
+            </p>
+          </Seccion>
+
+          <div>
+            {zonas.datos && zonas.datos.datos.length > 0 ? (
+              <Seccion titulo="Equipos por zona">
+                <ListaZonas datos={zonas.datos.datos} />
+              </Seccion>
+            ) : null}
+
+            <Seccion
+              titulo="Últimas guías"
+              accion={<Link to="/guias">Ver todas</Link>}
+            >
+              <Lectura estado={guias}>
+                {(g) => <ListaGuias guias={g} />}
+              </Lectura>
+            </Seccion>
+          </div>
         </div>
-      </div>
+      )}
     </Pagina>
   );
 }

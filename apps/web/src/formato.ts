@@ -6,6 +6,13 @@ const fechaFmt = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'shor
 const fechaHoraFmt = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
 export const pesos = (v: number | null | undefined) => (v == null ? '—' : pesosFmt.format(v));
+/** Pesos abreviados para cifras grandes: "$ 1.234,5 millones", "$ 850.000". */
+export function pesosCortos(v: number | null | undefined) {
+  if (v == null) return '—';
+  if (Math.abs(v) < 1_000_000) return pesosFmt.format(v);
+  const millones = new Intl.NumberFormat('es-CO', { maximumFractionDigits: Math.abs(v) < 100_000_000 ? 1 : 0 }).format(v / 1_000_000);
+  return `$ ${millones} ${Math.abs(v) < 2_000_000 ? 'millón' : 'millones'}`;
+}
 export const cantidad = (v: number | null | undefined) => (v == null ? '—' : numeroFmt.format(v));
 
 /** "2026-03-01" → "1 mar 2026" (sin correr el día por la zona horaria). */

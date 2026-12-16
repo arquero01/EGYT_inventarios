@@ -10,6 +10,7 @@
     "build": "tsup",
     "migrate": "tsx src/db/migrar-cli.ts",
     "respaldo": "tsx src/db/respaldo-cli.ts",
+    "recuperar-admin": "tsx src/db/recuperar-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

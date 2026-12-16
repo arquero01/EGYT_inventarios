@@ -1,0 +1,69 @@
+# Publica la rama "semana-1" en main el lunes 7 de diciembre de 2026 a las 6:00 a. m.
+# (hora de Colombia). Antes de publicar corre las pruebas: si fallan, no publica.
+# Después arma el instalador de Windows y la APK, y borra la rama.
+name: Publicar semana 1
+
+on:
+  schedule:
+    - cron: "0 11 7 12 *" # 11:00 UTC = 6:00 a. m. en Colombia, cada 7 de diciembre
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RAMA: semana-1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: ¿Hay algo por publicar?
+        id: revisar
+        run: |
+          if [ "$(date -u +%Y)" != "2026" ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "listo=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RAMA" > /dev/null; then
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "La rama $RAMA ya no existe: no hay nada por publicar."
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.revisar.outputs.listo == 'si'
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        if: steps.revisar.outputs.listo == 'si'
+      - uses: actions/setup-node@v4
+        if: steps.revisar.outputs.listo == 'si'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Unir la rama con main
+        if: steps.revisar.outputs.listo == 'si'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$RAMA"
+          git merge --no-edit "origin/$RAMA"
+
+      - name: Pruebas antes de publicar
+        if: steps.revisar.outputs.listo == 'si'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+      - name: Publicar en main y armar instaladores
+        if: steps.revisar.outputs.listo == 'si'
+        run: |
+          git push origin HEAD:main
+          gh workflow run escritorio-windows.yml --ref main
+          gh workflow run apk-android.yml --ref main
+          git push origin --delete "$RAMA"

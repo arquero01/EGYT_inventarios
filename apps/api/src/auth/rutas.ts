@@ -80,6 +80,13 @@ export function rutasPublicasAuth(app: FastifyInstance, db: BaseDatos, opciones:
   const fallosIp = new LimiteIntentos(30, 15 * 60_000);
   const registrosIp = new LimiteIntentos(10, 60 * 60_000);
   const limite = () => new ErrorDominio('AUTH-08', 'LIMITE');
+  // Para el programa de escritorio: al recuperar el acceso, que los intentos fallidos no sigan bloqueando.
+  if (!app.hasDecorator('reiniciarIntentos')) {
+    app.decorate('reiniciarIntentos', () => {
+      fallosCorreo.vaciar();
+      fallosIp.vaciar();
+    });
+  }
 
   /** Lo que el panel y la app necesitan saber antes de mostrar el formulario. */
   app.get('/auth/opciones', async () => ({ registroRequiereAprobacion: opciones.registroRequiereAprobacion }));
@@ -144,4 +151,11 @@ export function rutasPrivadasAuth(app: FastifyInstance, db: BaseDatos) {
     const { id } = leerCuerpo(idUsuario, req.params, 'AUTH-12');
     return rechazarCuenta(db, id);
   });
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Borra los intentos fallidos de inicio de sesión guardados en memoria. */
+    reiniciarIntentos: () => void;
+  }
 }

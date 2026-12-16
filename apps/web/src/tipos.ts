@@ -73,6 +73,11 @@ export interface EquipoEnLista {
   /** Cómo se entregó en su instalación actual. */
   tipoEntrega: TipoEntrega | null;
   usuarioFinal: { id: string; nombre: string; cedula: string } | null;
+  valorPagado: number | null;
+  fechaFabricacion: string | null;
+  vidaUtilPropia: number | null;
+  valorActual: number | null;
+  estadoVida: EstadoVidaUtil | null;
 }
 
 export interface ListaEquipos {
@@ -115,6 +120,8 @@ export interface HojaDeVida {
     estado: EstadoEquipo;
     estadoNombre: string;
     fechaIngreso: string;
+    fechaFabricacion: string | null;
+    vidaUtil: VidaUtilEquipo | null;
     ubicacion: Ubicacion;
     bodega: { id: string; nombre: string; municipio: string } | null;
     accionesPermitidas: Accion[];
@@ -189,6 +196,7 @@ export interface BodegaEnLista {
   direccion: string | null;
   equipos: number;
   articulos: number;
+  valorActual: number;
 }
 
 export interface ArticuloConCantidad {
@@ -211,7 +219,11 @@ export interface UnidadEnBodega {
   garantiaHasta: string | null;
   valorPagado: number | null;
   fechaIngreso: string;
+  fechaFabricacion: string | null;
   proyecto: string | null;
+  valorActual: number | null;
+  finVidaUtil: string | null;
+  estadoVida: EstadoVidaUtil | null;
 }
 
 /** Equipos de una bodega con la misma especificación (tipo, marca, modelo y potencia). */
@@ -226,6 +238,7 @@ export interface EspecificacionBodega {
   cantidad: number;
   porEstado: Partial<Record<EstadoEquipo, number>>;
   valorTotal: number;
+  valorActual: number;
   conValor: number;
   equipos: UnidadEnBodega[];
 }
@@ -393,4 +406,43 @@ export interface FichaUsuarioFinal {
     /** El archivo no traía la fecha de entrega: la fecha es la de la importación. */
     sinFecha: boolean;
   }[];
+}
+
+// ── Valor y vida útil ──────────────────────────────────────────────────────
+
+export type EstadoVidaUtil = 'VIGENTE' | 'PROXIMA' | 'CUMPLIDA';
+
+export interface SumaValor {
+  equipos: number;
+  conValor: number;
+  valorCompra: number;
+  valorActual: number;
+}
+
+export interface ValorInventario {
+  total: SumaValor;
+  vidaUtil: { proximas: number; cumplidas: number };
+  porEstado: (SumaValor & { estado: EstadoEquipo; estadoNombre: string })[];
+  porTipo: { tipo: TipoEquipo; tipoNombre: string; porEstado: Record<EstadoEquipo, SumaValor>; activos: SumaValor }[];
+  porBodega: (SumaValor & { id: string; nombre: string; municipio: string })[];
+  porZona: (SumaValor & { zona: string })[];
+}
+
+export interface VidaUtilEquipo {
+  anios: number | null;
+  delTipo: boolean;
+  inicio: string;
+  inicioDesde: 'FABRICACION' | 'COMPRA' | 'INGRESO';
+  fin: string | null;
+  estado: EstadoVidaUtil | null;
+  diasRestantes: number | null;
+  valorActual: number | null;
+}
+
+export interface VidaUtilTipo {
+  tipo: TipoEquipo;
+  tipoNombre: string;
+  anios: number | null;
+  equipos: number;
+  conVidaPropia: number;
 }

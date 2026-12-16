@@ -29,6 +29,11 @@ export class LimiteIntentos {
     this.registros.delete(llave);
   }
 
+  /** Olvida todos los intentos (al recuperar el acceso del administrador). */
+  vaciar(): void {
+    this.registros.clear();
+  }
+
   private vigente(llave: string) {
     const r = this.registros.get(llave);
     if (r && this.ahora() - r.desde >= this.ventanaMs) {

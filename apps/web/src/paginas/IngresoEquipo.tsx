@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { NOMBRE_TIPO_EQUIPO, TIPOS_EQUIPO, UNIDADES_CAPACIDAD, type OrigenSerial, type TipoEquipo, type UnidadCapacidad } from '@egt/domain';
+import { NOMBRE_INICIO_VIDA_UTIL, NOMBRE_TIPO_EQUIPO, TIPOS_EQUIPO, UNIDADES_CAPACIDAD, calcularVidaUtil, type OrigenSerial, type TipoEquipo, type UnidadCapacidad } from '@egt/domain';
 import { nuevoId } from '../api.ts';
-import { aNumero, hoy, pesos } from '../formato.ts';
+import { aNumero, cantidad, fecha, hoy, pesos } from '../formato.ts';
 import { useFormulario, useLectura } from '../ganchos.ts';
-import type { BodegaEnLista, ProyectoEnLista } from '../tipos.ts';
+import type { BodegaEnLista, ProyectoEnLista, VidaUtilTipo } from '../tipos.ts';
 import { Alternativas, Aviso, Boton, Campo, ErrorFormulario, Lista, Pagina } from '../ui/componentes.tsx';
 
 const UNIDAD_SUGERIDA: Record<TipoEquipo, UnidadCapacidad> = {
@@ -23,6 +23,7 @@ export function IngresoEquipo() {
   const f = useFormulario();
   const proyectos = useLectura<{ datos: ProyectoEnLista[] }>('/proyectos');
   const bodegas = useLectura<{ datos: BodegaEnLista[] }>('/bodegas');
+  const vidas = useLectura<{ datos: VidaUtilTipo[] }>('/configuracion/vida-util');
   const [registrados, setRegistrados] = useState<{ id: string; serial: string }[]>([]);
 
   const [v, setV] = useState({
@@ -40,6 +41,8 @@ export function IngresoEquipo() {
     numeroFactura: '',
     fechaCompra: hoy(),
     valorPagado: '',
+    fechaFabricacion: '',
+    vidaUtilAnios: '',
   });
   const cambiar = <K extends keyof typeof v>(campo: K) => (valor: (typeof v)[K]) => setV((a) => ({ ...a, [campo]: valor }));
   const [otro, setOtro] = useState(true);
@@ -60,6 +63,8 @@ export function IngresoEquipo() {
       bodegaId: v.bodegaId,
       compra: { proveedor: v.proveedor, nit: v.nit, numeroFactura: v.numeroFactura, fechaCompra: v.fechaCompra },
       valorPagado: aNumero(v.valorPagado),
+      ...(v.fechaFabricacion ? { fechaFabricacion: v.fechaFabricacion } : {}),
+      ...(v.vidaUtilAnios.trim() ? { vidaUtilAnios: aNumero(v.vidaUtilAnios) } : {}),
     });
     if (!r) return;
     const serial = String(r.serial ?? v.serial);
@@ -73,7 +78,14 @@ export function IngresoEquipo() {
     }
   };
 
-  const visibles = ['tipo', 'marca', 'modelo', 'origenSerial', 'serial', 'potencia', 'unidad', 'proyectoId', 'bodegaId', 'compra', 'valorPagado'];
+  const visibles = ['tipo', 'marca', 'modelo', 'origenSerial', 'serial', 'potencia', 'unidad', 'proyectoId', 'bodegaId', 'compra', 'valorPagado', 'fechaFabricacion', 'vidaUtilAnios'];
+  // Vida útil del tipo (Configuración) y fin estimado, para que se vea antes de guardar.
+  const delTipo = vidas.datos?.datos.find((t) => t.tipo === v.tipo)?.anios ?? null;
+  const anios = v.vidaUtilAnios.trim() ? aNumero(v.vidaUtilAnios) : delTipo;
+  const estimada =
+    anios && anios > 0
+      ? calcularVidaUtil({ fechaFabricacion: v.fechaFabricacion || null, fechaCompra: v.fechaCompra || null, fechaIngreso: hoy(), vidaUtilAnios: anios, valorPagado: null })
+      : null;
   return (
     <Pagina
       titulo="Ingreso de equipo"
@@ -175,6 +187,35 @@ export function IngresoEquipo() {
               ayuda={aNumero(v.valorPagado) > 0 ? pesos(aNumero(v.valorPagado)) : 'En pesos, sin puntos'}
             />
           </div>
+        </fieldset>
+
+        <fieldset className="grupo-campos superficie" style={{ padding: 20 }}>
+          <legend className="visualmente-oculto">Fabricación y vida útil</legend>
+          <h2 style={{ fontSize: 'var(--t-l)' }}>Fabricación y vida útil</h2>
+          <div className="rejilla-campos">
+            <Campo
+              etiqueta="Fecha de fabricación (opcional)"
+              tipo="date"
+              valor={v.fechaFabricacion}
+              alCambiar={cambiar('fechaFabricacion')}
+              error={f.errorDe('fechaFabricacion')}
+              ayuda="Viene en la etiqueta o la ficha del equipo."
+            />
+            <Campo
+              etiqueta="Vida útil en años (opcional)"
+              valor={v.vidaUtilAnios}
+              alCambiar={cambiar('vidaUtilAnios')}
+              error={f.errorDe('vidaUtilAnios')}
+              modoTeclado="decimal"
+              marcador={delTipo != null ? `${cantidad(delTipo)} (la de su tipo)` : undefined}
+              ayuda="Vacío: se usa la vida útil de su tipo."
+            />
+          </div>
+          {estimada?.fin ? (
+            <p className="suave" style={{ margin: '8px 0 0' }}>
+              Fin de vida útil estimado: <b>{fecha(estimada.fin)}</b> (contada desde la {NOMBRE_INICIO_VIDA_UTIL[estimada.inicioDesde]}).
+            </p>
+          ) : null}
         </fieldset>
 
         <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

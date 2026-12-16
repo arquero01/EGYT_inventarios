@@ -1,6 +1,6 @@
-import { Link } from 'react-router';
-import { cantidad, fechaHora } from '../formato.ts';
-import type { ListaMovimientos, ResumenInventario, StockPorTipo } from '../tipos.ts';
+import { Link, useSearchParams } from 'react-router';
+import { cantidad, fechaHora, pesos, pesosCortos } from '../formato.ts';
+import type { ListaMovimientos, ResumenInventario, StockPorTipo, SumaValor, ValorInventario } from '../tipos.ts';
 import { Vacio } from './componentes.tsx';
 
 /**
@@ -143,5 +143,181 @@ export function ListaGuias({ guias }: { guias: ListaMovimientos }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ── Vista por valor ────────────────────────────────────────────────────────
+
+export type Vista = 'cantidad' | 'valor';
+
+/** Cantidad o valor, guardado en la dirección (?ver=valor) para que sobreviva al volver atrás. */
+export function useVista(): [Vista, (v: Vista) => void] {
+  const [params, setParams] = useSearchParams();
+  const ver: Vista = params.get('ver') === 'valor' ? 'valor' : 'cantidad';
+  const cambiar = (v: Vista) => {
+    const n = new URLSearchParams(params);
+    if (v === 'valor') n.set('ver', 'valor');
+    else n.delete('ver');
+    setParams(n, { replace: true });
+  };
+  return [ver, cambiar];
+}
+
+export function SelectorVista({ ver, alCambiar }: { ver: Vista; alCambiar: (v: Vista) => void }) {
+  return (
+    <div className="selector-vista" role="radiogroup" aria-label="Ver los equipos por">
+      <span className="suave">Ver por</span>
+      {(['cantidad', 'valor'] as const).map((v) => (
+        <button key={v} type="button" role="radio" aria-checked={ver === v} className={ver === v ? 'activo' : undefined} onClick={() => alCambiar(v)}>
+          {v === 'cantidad' ? 'Cantidad' : 'Valor'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const TRAMOS_VALOR = TRAMOS.filter((t) => t.estado !== 'DADO_DE_BAJA');
+
+/** Valor actual del inventario por estado (sin los dados de baja), con el valor de compra al lado. */
+export function RepartoValor({ v, filtro = '' }: { v: ValorInventario; filtro?: string }) {
+  const de = (estado: string) => v.porEstado.find((x) => x.estado === estado)!;
+  const baja = de('DADO_DE_BAJA');
+  const sinValor = v.total.equipos - v.total.conValor;
+  return (
+    <div className="superficie reparto">
+      <div className="reparto-total">
+        <strong className="num">{pesosCortos(v.total.valorActual)}</strong>
+        <span className="suave">valor actual estimado de {cantidad(v.total.equipos)} equipos</span>
+      </div>
+      <div
+        className="reparto-barra"
+        role="img"
+        aria-label={TRAMOS_VALOR.map((t) => `${t.rotulo}: ${pesos(de(t.estado).valorActual)}`).join(', ')}
+      >
+        {TRAMOS_VALOR.filter((t) => de(t.estado).valorActual > 0).map((t) => (
+          <span key={t.clave} style={{ flexGrow: de(t.estado).valorActual, background: t.color }} />
+        ))}
+      </div>
+      <div className="reparto-leyenda">
+        {TRAMOS_VALOR.map((t) => (
+          <Link key={t.clave} to={enlace(filtro, `estado=${t.estado}`)} style={{ borderColor: t.color }}>
+            <span className="valor">{pesosCortos(de(t.estado).valorActual)}</span>
+            <span className="rotulo">
+              {t.rotulo} · {cantidad(de(t.estado).equipos)}
+            </span>
+          </Link>
+        ))}
+      </div>
+      <div className="lugares">
+        <span>
+          Valor de compra: <b>{pesos(v.total.valorCompra)}</b>
+        </span>
+        {baja.equipos > 0 ? (
+          <span>
+            Dados de baja (no suman): <b>{cantidad(baja.equipos)}</b> por {pesos(baja.valorCompra)}
+          </span>
+        ) : null}
+        {sinValor > 0 ? (
+          <span>
+            <b>{cantidad(sinValor)}</b> sin valor registrado
+          </span>
+        ) : null}
+        {v.vidaUtil.proximas > 0 ? (
+          <Link to={enlace(filtro, 'vidaUtil=PROXIMA')}>
+            <b>{cantidad(v.vidaUtil.proximas)}</b> con vida útil por cumplirse
+          </Link>
+        ) : null}
+        {v.vidaUtil.cumplidas > 0 ? (
+          <Link to={enlace(filtro, 'vidaUtil=CUMPLIDA')}>
+            <b>{cantidad(v.vidaUtil.cumplidas)}</b> con vida útil cumplida
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const celdaValor = (s: SumaValor, a: string) =>
+  s.equipos === 0 ? (
+    <span className="suave">—</span>
+  ) : (
+    <Link to={a} title={`${cantidad(s.equipos)} equipos · valor de compra ${pesos(s.valorCompra)}`}>
+      {pesos(s.valorActual)}
+    </Link>
+  );
+
+/** Valor actual por tipo y estado; la última columna es el valor de compra de lo que no está de baja. */
+export function TablaValorPorTipo({ datos, filtro = '' }: { datos: ValorInventario['porTipo']; filtro?: string }) {
+  const total = (f: (t: ValorInventario['porTipo'][number]) => number) => pesos(datos.reduce((a, t) => a + f(t), 0));
+  return (
+    <div className="tabla-envoltura">
+      <table className="tabla tabla-por-tipo">
+        <thead>
+          <tr>
+            <th>Tipo de equipo</th>
+            <th className="derecha">En stock</th>
+            <th className="derecha">Instalados</th>
+            <th className="derecha">Mantenim.</th>
+            <th className="derecha">Valor actual</th>
+            <th className="derecha">Valor de compra</th>
+          </tr>
+        </thead>
+        <tbody>
+          {datos.map((t) => (
+            <tr key={t.tipo}>
+              <td>
+                <Link to={enlace(filtro, `tipo=${t.tipo}`)}>{t.tipoNombre}</Link>
+              </td>
+              <td className="derecha num">{celdaValor(t.porEstado.EN_STOCK, enlace(filtro, `tipo=${t.tipo}&estado=EN_STOCK`))}</td>
+              <td className="derecha num">{celdaValor(t.porEstado.INSTALADO, enlace(filtro, `tipo=${t.tipo}&estado=INSTALADO`))}</td>
+              <td className="derecha num">{celdaValor(t.porEstado.EN_MANTENIMIENTO, enlace(filtro, `tipo=${t.tipo}&estado=EN_MANTENIMIENTO`))}</td>
+              <td className="derecha num">
+                <b>{t.activos.equipos ? pesos(t.activos.valorActual) : '—'}</b>
+              </td>
+              <td className="derecha num suave">{t.activos.equipos ? pesos(t.activos.valorCompra) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>Total</th>
+            <th className="derecha num">{total((t) => t.porEstado.EN_STOCK.valorActual)}</th>
+            <th className="derecha num">{total((t) => t.porEstado.INSTALADO.valorActual)}</th>
+            <th className="derecha num">{total((t) => t.porEstado.EN_MANTENIMIENTO.valorActual)}</th>
+            <th className="derecha num">{total((t) => t.activos.valorActual)}</th>
+            <th className="derecha num">{total((t) => t.activos.valorCompra)}</th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/** Valor actual por zona o por PAC (bodega), de mayor a menor. */
+export function ListaValor({ datos, enlaceDe }: { datos: (SumaValor & { clave: string; nombre: string; detalle?: string })[]; enlaceDe: (clave: string) => string }) {
+  return (
+    <ul className="lista superficie lista-zonas lista-valor">
+      {datos.map((d) => (
+        <li key={d.clave}>
+          <Link to={enlaceDe(d.clave)}>
+            {d.nombre}
+            {d.detalle ? <span className="secundaria">{d.detalle}</span> : null}
+          </Link>
+          <span className="num derecha">
+            {pesos(d.valorActual)}
+            <span className="secundaria">{cantidad(d.equipos)} equipos</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function NotaValor() {
+  return (
+    <p className="suave nota-stock">
+      El <b>valor actual</b> es una estimación: el valor pagado baja en partes iguales hasta llegar a cero al cumplir la vida útil del equipo. Los
+      equipos sin valor registrado no suman.
+    </p>
   );
 }

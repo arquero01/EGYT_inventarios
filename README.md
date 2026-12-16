@@ -47,6 +47,17 @@ No se importan las filas sin tipo de equipo, con un tipo que no existe en el sis
 
 **Celdas de color.** Las celdas pintadas en el archivo (amarillo, rojo, verde, naranja…) quedan en el equipo como «por verificar», por ejemplo *Verificar (amarillo): Nombre*; si casi toda la fila está pintada, *Verificar (rojo): toda la fila*. No cuentan el blanco ni los tintes casi blancos que trae el formato de la hoja, ni las celdas pintadas fuera de la tabla. Si el archivo ya se había importado antes, al subirlo de nuevo solo se agregan esas marcas a los equipos que ya estaban. En **Equipos → Revisión → Celdas de color por verificar** salen todos.
 
+## Valor, fecha de fabricación y vida útil
+
+- Cada equipo puede tener **fecha de fabricación** y **vida útil** propia. Si no tiene vida útil propia, usa la de su tipo, que el administrador ajusta en **Configuración** (sugeridas: panel 25 años, batería de gel 5, batería de litio 10, inversor 10, medidor 15, controlador 10).
+- La vida útil cuenta desde la fabricación; si no se conoce, desde la compra y, si tampoco, desde el ingreso al sistema. El **valor actual** es una estimación por depreciación en línea recta sobre el valor pagado: llega a cero al cumplirse la vida útil.
+- **Inicio** y el tablero de cada proyecto tienen el selector **Ver por: Cantidad | Valor**. En valor muestran el valor actual por estado, por tipo, por zona y por PAC (bodega), con el valor de compra al lado; los dados de baja no suman.
+- En **Equipos**, el filtro *Revisión* tiene «Vida útil por cumplirse» (menos de un año) y «Vida útil cumplida».
+- **Equipos → Actualizar datos desde Excel** (administradores): se descarga una hoja con todos los equipos y sus datos actuales, se llenan la fecha de fabricación, la vida útil, el valor o la garantía, y se sube. Solo se envía lo que cambia; cada cambio queda en el historial del equipo, y subir el mismo archivo dos veces no repite nada.
+- La plantilla de importación y el archivo histórico aceptan también las columnas *Fecha de fabricación* y *Vida útil (años)*.
+
+Técnicamente: migración `0009_vida_util.sql` (columnas, tabla `vida_util_tipos` y vista `equipos_vida`, que calcula fin de vida y valor actual al consultar); cálculo equivalente en `packages/domain/src/vidaUtil.ts`; rutas `GET /inventario/valor`, `GET` y `PUT /configuracion/vida-util`.
+
 ## Usuarios (mapa)
 
 El menú **Usuarios** muestra a las personas que tienen o tuvieron equipos: cuántas hay, cuántas tienen equipo instalado, equipos instalados y reposiciones.
@@ -117,6 +128,7 @@ Todos entran con **correo y contraseña**. Quien no tiene cuenta se registra des
 - **Administrador:** además da de baja equipos, autoriza, desactiva o cambia el rol de las cuentas, restablece contraseñas olvidadas (genera una temporal) y marca como revisadas las operaciones rechazadas al sincronizar.
 - **Cuentas por autorizar.** Quien se registra queda «por autorizar» y entra como **usuario**. Un administrador la autoriza (o la rechaza) en **Cuentas** y ahí mismo le da el rol con la lista *Rol*. El menú muestra cuántas cuentas esperan. (Solo para pruebas: `REGISTRO_REQUIERE_APROBACION=false` en `apps/api/.env` deja entrar de una vez.)
 - **Cuenta principal.** La de logística (`logistica@egyt.com.co`; si no existe, el administrador más antiguo; en una base nueva, la primera cuenta que se registra). Siempre es administradora: nadie puede desactivarla, quitarle el rol ni generarle otra contraseña; su contraseña solo se cambia desde **Mi cuenta**.
+- **Si nadie recuerda la contraseña de la cuenta principal.** En el computador donde está instalado el programa de escritorio: menú **Archivo → Recuperar acceso del administrador…**. Genera una contraseña temporal (se muestra una sola vez), deja la cuenta activa como administradora, cierra sus sesiones abiertas y borra el bloqueo por intentos fallidos. Luego se entra con ella y se cambia en **Mi cuenta**. No existe por la red: hace falta estar frente a ese computador, que de todas formas tiene los datos. En un servidor: `pnpm --filter @egt/api recuperar-admin`.
 - Siempre queda al menos un administrador activo. Desactivar una cuenta cierra sus sesiones de inmediato.
 - Cada operación queda firmada en el servidor con la cuenta que la hizo; no se puede registrar a nombre de otra persona.
 - Las contraseñas se guardan cifradas con scrypt (nunca en texto). La sesión dura 30 días; la app la guarda en el celular para seguir trabajando sin señal. Hay un límite de intentos fallidos para frenar a quien intente adivinar contraseñas.

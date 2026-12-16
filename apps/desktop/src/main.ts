@@ -102,6 +102,53 @@ async function mostrarCelulares() {
   if (r.response === 0) clipboard.writeText(principal);
 }
 
+/**
+ * Cuando nadie recuerda la contraseña de la cuenta principal. Solo existe en
+ * este menú (no en el panel ni en la red): hace falta estar en el computador
+ * donde están los datos.
+ */
+async function recuperarAdministrador() {
+  if (!servidor || !ventana) return;
+  const r = await dialog.showMessageBox(ventana, {
+    type: 'warning',
+    title: 'Recuperar acceso del administrador',
+    message: '¿Crear una contraseña temporal para la cuenta principal?',
+    detail: [
+      'Úselo solo si nadie recuerda la contraseña de la cuenta principal del sistema.',
+      '',
+      'La contraseña anterior deja de servir y se cierran las sesiones abiertas de esa cuenta, también en los celulares.',
+      'Después de entrar, cámbiela en Mi cuenta.',
+    ].join('\n'),
+    buttons: ['Crear contraseña temporal', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (r.response !== 0) return;
+  try {
+    const cuenta = await servidor.recuperarAdministrador();
+    const fin = await dialog.showMessageBox(ventana, {
+      type: 'info',
+      title: 'Recuperar acceso del administrador',
+      message: `Contraseña temporal:\n${cuenta.contrasenaTemporal}`,
+      detail: [
+        `Cuenta: ${cuenta.correo} (${cuenta.nombre})`,
+        '',
+        '1. En la pantalla de inicio de sesión, entre con ese correo y esta contraseña.',
+        '2. Vaya a Mi cuenta → Cambiar contraseña y ponga una nueva que pueda recordar.',
+        '',
+        'Esta contraseña no se vuelve a mostrar: cópiela o anótela antes de cerrar.',
+      ].join('\n'),
+      buttons: ['Copiar contraseña', 'Cerrar'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (fin.response === 0) clipboard.writeText(cuenta.contrasenaTemporal);
+    ventana.webContents.reload();
+  } catch (e) {
+    dialog.showErrorBox('No se pudo recuperar el acceso', String(e));
+  }
+}
+
 async function guardarCopia() {
   if (!servidor || !ventana) return;
   const r = await dialog.showSaveDialog(ventana, {
@@ -179,6 +226,7 @@ function crearMenu() {
         { label: 'Restaurar copia de seguridad…', click: () => void restaurarCopia() },
         { type: 'separator' },
         { label: 'Abrir carpeta de datos', click: () => void shell.openPath(app.getPath('userData')) },
+        { label: 'Recuperar acceso del administrador…', click: () => void recuperarAdministrador() },
         { type: 'separator' },
         { label: 'Salir', role: 'quit' },
       ],

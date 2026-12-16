@@ -29,7 +29,9 @@ export type ClaveHistorico =
   | 'niu'
   | 'nombre'
   | 'fechaEntrega'
-  | 'devuelto';
+  | 'devuelto'
+  | 'fabricacion'
+  | 'vidaUtil';
 
 /** Encabezados del archivo de la empresa (sin tildes ni mayúsculas, solo el comienzo). */
 const ENCABEZADOS: [ClaveHistorico, RegExp][] = [
@@ -51,6 +53,9 @@ const ENCABEZADOS: [ClaveHistorico, RegExp][] = [
   ['nombre', /^nombre( usuario)?$/],
   ['fechaEntrega', /^fecha de entrega/],
   ['devuelto', /^equipo devuelto/],
+  // Opcionales (columnas nuevas): si el archivo las trae, se guardan.
+  ['fabricacion', /^fecha de fabricacion/],
+  ['vidaUtil', /^vida util/],
 ];
 
 export const TITULOS_HISTORICO: Record<ClaveHistorico, string> = {
@@ -72,6 +77,8 @@ export const TITULOS_HISTORICO: Record<ClaveHistorico, string> = {
   nombre: 'Nombre',
   fechaEntrega: 'Fecha de entrega',
   devuelto: 'Equipo devuelto',
+  fabricacion: 'Fecha de fabricación',
+  vidaUtil: 'Vida útil (años)',
 };
 
 export const MAXIMO_FILAS_HISTORICO = 10_000;
@@ -451,6 +458,10 @@ export function leerHistorico(
     if (valorPagado === undefined) pendientes.push('Valor');
     const garantia = fechaMesDia(valor('garantia') instanceof Date || typeof valor('garantia') === 'number' ? valor('garantia') : null);
     if (!garantia) pendientes.push('Fin de garantía');
+    let fechaFabricacion = fechaMesDia(valor('fabricacion'));
+    if (fechaFabricacion && fechaFabricacion > hoyStr) fechaFabricacion = null;
+    const vidaNumero = numero(valor('vidaUtil'));
+    const vidaUtilAnios = Number.isFinite(vidaNumero) && vidaNumero >= 0.5 && vidaNumero <= 60 ? vidaNumero : undefined;
 
     // Usuario: la cédula, si es un número; si es texto, es una nota sobre el estado.
     const cedula = cedulaDe(valor('cedula'));
@@ -500,6 +511,8 @@ export function leerHistorico(
         : {}),
       ...(valorPagado !== undefined ? { valorPagado } : {}),
       ...(garantia ? { garantiaHasta: garantia } : {}),
+      ...(fechaFabricacion ? { fechaFabricacion } : {}),
+      ...(vidaUtilAnios !== undefined ? { vidaUtilAnios } : {}),
       estado,
       ...(tipoEntrega && cedula ? { tipoEntrega } : {}),
       ...(cedula ? { usuario: { cedula, ...(nombre ? { nombre } : {}), ...(niu ? { niu } : {}) } } : {}),

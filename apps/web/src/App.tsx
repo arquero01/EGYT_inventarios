@@ -17,6 +17,8 @@ import { Bodega, Bodegas } from './paginas/Bodegas.tsx';
 import { Articulo, Articulos, IngresoArticulos } from './paginas/Articulos.tsx';
 import { Guia, Guias, NuevaGuia } from './paginas/Guias.tsx';
 import { Cuentas } from './paginas/Cuentas.tsx';
+import { Configuracion } from './paginas/Configuracion.tsx';
+import { ActualizarEquipos } from './paginas/ActualizarEquipos.tsx';
 import { MiCuenta } from './paginas/MiCuenta.tsx';
 
 export function App() {
@@ -44,6 +46,7 @@ function Rutas() {
         <Route path="/inventario" element={<Inventario />} />
         <Route path="/equipos/nuevo" element={<IngresoEquipo />} />
         <Route path="/equipos/importar" element={<Importar />} />
+        <Route path="/equipos/actualizar" element={<SoloAdmin><ActualizarEquipos /></SoloAdmin>} />
         <Route path="/equipos/:id" element={<Equipo />} />
         <Route path="/proyectos" element={<Proyectos />} />
         <Route path="/proyectos/:id" element={<Proyecto />} />
@@ -58,6 +61,7 @@ function Rutas() {
         <Route path="/guias/nueva/:tipo" element={<NuevaGuia />} />
         <Route path="/guias/:idONumero" element={<Guia />} />
         <Route path="/cuentas" element={<SoloAdmin><Cuentas /></SoloAdmin>} />
+        <Route path="/configuracion" element={<SoloAdmin><Configuracion /></SoloAdmin>} />
         <Route path="/mi-cuenta" element={<MiCuenta />} />
         {/* Después de entrar, /ingresar y /registro llevan al inicio. */}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -130,6 +134,10 @@ function Marco({ children }: { children: ReactNode }) {
                     {pendientes}
                   </span>
                 ) : null}
+              </NavLink>
+              <NavLink to="/configuracion" className={({ isActive }) => (isActive ? 'activo' : '')}>
+                <Icono nombre="ajustes" />
+                Configuración
               </NavLink>
             </>
           ) : null}

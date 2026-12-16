@@ -113,6 +113,8 @@ const registrarIngreso: Manejador<'REGISTRAR_INGRESO'> = async (tx, c) => {
     proyectoId: p.proyectoId,
     compraId,
     valorPagado: p.valorPagado,
+    fechaFabricacion: p.fechaFabricacion ?? null,
+    vidaUtilAnios: p.vidaUtilAnios ?? null,
     estado: 'EN_STOCK' as const,
     ubicacion: 'BODEGA' as const,
     bodegaId: bodega.id,

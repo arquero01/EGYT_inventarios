@@ -27,6 +27,7 @@ import {
   transicion,
   validarComando,
 } from '../src/index.ts';
+import { calcularVidaUtil, sumarAnios } from '../src/index.ts';
 
 describe('máquina de estados', () => {
   it('solo instala desde En stock', () => {
@@ -376,5 +377,32 @@ describe('Cuentas de usuario', () => {
     expect(cambioUsuario.safeParse({}).success).toBe(false);
     expect(cambioUsuario.safeParse({ activo: false }).success).toBe(true);
     expect(cambioUsuario.safeParse({ rol: 'JEFE' }).success).toBe(false);
+  });
+});
+
+describe('Vida útil y valor actual', () => {
+  it('suma años por meses y ajusta el fin de mes como PostgreSQL', () => {
+    expect(sumarAnios('2020-02-29', 1)).toBe('2021-02-28');
+    expect(sumarAnios('2020-02-29', 4)).toBe('2024-02-29');
+    expect(sumarAnios('2024-08-31', 2.5)).toBe('2027-02-28');
+    expect(sumarAnios('2026-12-04', -6)).toBe('2020-12-04');
+  });
+
+  it('cuenta desde la fabricación, si no desde la compra, si no desde el ingreso', () => {
+    const base = { fechaIngreso: '2024-01-01', vidaUtilAnios: 10, valorPagado: 1000 };
+    expect(calcularVidaUtil({ ...base, fechaFabricacion: '2020-01-01', fechaCompra: '2022-01-01' }, '2025-01-01').inicioDesde).toBe('FABRICACION');
+    expect(calcularVidaUtil({ ...base, fechaFabricacion: null, fechaCompra: '2022-01-01' }, '2025-01-01').inicioDesde).toBe('COMPRA');
+    expect(calcularVidaUtil({ ...base, fechaFabricacion: null, fechaCompra: null }, '2025-01-01').inicio).toBe('2024-01-01');
+  });
+
+  it('el valor baja en línea recta hasta cero y marca próxima o cumplida', () => {
+    const d = { fechaFabricacion: '2020-01-01', fechaCompra: null, fechaIngreso: '2020-01-01', vidaUtilAnios: 4, valorPagado: 1_000_000 };
+    const mitad = calcularVidaUtil(d, '2022-01-01');
+    expect(mitad.valorActual).toBe(499_658); // pasaron 731 de 1.461 días
+    expect(mitad.estado).toBe('VIGENTE');
+    expect(calcularVidaUtil(d, '2023-06-01').estado).toBe('PROXIMA');
+    expect(calcularVidaUtil(d, '2024-01-01')).toMatchObject({ estado: 'CUMPLIDA', valorActual: 0 });
+    expect(calcularVidaUtil({ ...d, valorPagado: null }, '2022-01-01').valorActual).toBeNull();
+    expect(calcularVidaUtil({ ...d, vidaUtilAnios: null }, '2022-01-01').fin).toBeNull();
   });
 });

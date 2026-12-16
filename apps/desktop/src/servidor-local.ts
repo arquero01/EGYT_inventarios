@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { construirApp } from '../../api/src/app.ts';
 import { conectar } from '../../api/src/db/cliente.ts';
 import { migrar } from '../../api/src/db/migrar.ts';
+import { recuperarCuentaPrincipal } from '../../api/src/auth/servicio.ts';
 
 /**
  * Enciende el mismo servidor de apps/api dentro del computador: la base de
@@ -31,6 +32,8 @@ export interface ServidorLocal {
   direccionesRed: () => string[];
   /** Copia completa de la base en .tar.gz. */
   respaldar: () => Promise<Blob>;
+  /** Contraseña temporal para la cuenta principal, cuando nadie la recuerda. */
+  recuperarAdministrador: () => Promise<{ correo: string; nombre: string; contrasenaTemporal: string }>;
   cerrar: () => Promise<void>;
 }
 
@@ -83,6 +86,11 @@ export async function iniciarServidorLocal(opciones: OpcionesServidorLocal): Pro
       respaldar: () => {
         if (!conexion.respaldar) throw new Error('Esta base de datos no admite copias de seguridad.');
         return conexion.respaldar();
+      },
+      recuperarAdministrador: async () => {
+        const r = await recuperarCuentaPrincipal(conexion.db);
+        app.reiniciarIntentos();
+        return { correo: r.usuario.correo, nombre: r.usuario.nombre, contrasenaTemporal: r.contrasenaTemporal };
       },
       cerrar: async () => {
         if (cerrado) return;

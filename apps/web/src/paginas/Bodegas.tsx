@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { nuevoId } from '../api.ts';
-import { ESTADOS_EQUIPO, NOMBRE_ESTADO, type TipoEquipo } from '@egt/domain';
+import { ESTADOS_EQUIPO, NOMBRE_ESTADO, NOMBRE_ESTADO_VIDA_UTIL, type TipoEquipo } from '@egt/domain';
 import { cantidad, fecha, pesos } from '../formato.ts';
 import { useFormulario, useLectura } from '../ganchos.ts';
 import type { BodegaEnLista, DetalleBodega, EspecificacionBodega } from '../tipos.ts';
@@ -37,6 +37,7 @@ export function Bodegas() {
                     <th>Municipio</th>
                     <th className="derecha">Equipos</th>
                     <th className="derecha">Artículos con existencias</th>
+                    <th className="derecha">Valor actual de los equipos</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -51,6 +52,7 @@ export function Bodegas() {
                       </td>
                       <td className="derecha num">{cantidad(b.equipos)}</td>
                       <td className="derecha num">{cantidad(b.articulos)}</td>
+                      <td className="derecha num">{b.valorActual > 0 ? pesos(b.valorActual) : <span className="suave">—</span>}</td>
                     </FilaVinculada>
                   ))}
                 </tbody>
@@ -229,7 +231,9 @@ function EspecificacionesBodega({ grupos, recortado }: { grupos: EspecificacionB
             </span>
             <span className="espec-cantidad num">
               <b>{cantidad(texto ? g.equipos.length : g.cantidad)}</b>
-              <span className="secundaria">{g.conValor > 0 ? pesos(g.valorTotal) : 'unidades'}</span>
+              <span className="secundaria" title={g.conValor > 0 ? `Valor de compra: ${pesos(g.valorTotal)}` : undefined}>
+                {g.conValor > 0 ? `${pesos(g.valorActual)} hoy` : 'unidades'}
+              </span>
             </span>
           </summary>
           <div className="tabla-envoltura">
@@ -241,7 +245,9 @@ function EspecificacionesBodega({ grupos, recortado }: { grupos: EspecificacionB
                   <th>Estado</th>
                   <th>Proyecto</th>
                   <th>Garantía</th>
-                  <th className="derecha">Valor</th>
+                  <th>Vida útil hasta</th>
+                  <th className="derecha">Valor de compra</th>
+                  <th className="derecha">Valor actual</th>
                 </tr>
               </thead>
               <tbody>
@@ -266,7 +272,14 @@ function EspecificacionesBodega({ grupos, recortado }: { grupos: EspecificacionB
                     </td>
                     <td>{u.proyecto ?? <span className="suave">Sin proyecto</span>}</td>
                     <td className="num">{u.garantiaHasta ? fecha(u.garantiaHasta) : <span className="suave">—</span>}</td>
+                    <td className="num">
+                      {u.finVidaUtil ? fecha(u.finVidaUtil) : <span className="suave">—</span>}
+                      {u.estadoVida && u.estadoVida !== 'VIGENTE' ? (
+                        <span className={`secundaria vida-${u.estadoVida}`}>{NOMBRE_ESTADO_VIDA_UTIL[u.estadoVida]}</span>
+                      ) : null}
+                    </td>
                     <td className="derecha num">{u.valorPagado != null ? pesos(u.valorPagado) : <span className="suave">—</span>}</td>
+                    <td className="derecha num">{u.valorActual != null ? pesos(u.valorActual) : <span className="suave">—</span>}</td>
                   </tr>
                 ))}
               </tbody>

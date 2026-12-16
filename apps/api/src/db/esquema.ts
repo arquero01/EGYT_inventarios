@@ -2,8 +2,8 @@
  * Tipado de las tablas para Drizzle. La definición real (restricciones,
  * triggers, índices) está en /migraciones/*.sql; si cambia una, cambia la otra.
  */
-import { bigint, boolean, char, date, jsonb, numeric, pgTable, smallint, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
-import type { EstadoEquipo, OrigenSerial, Rol, TipoEntrega, TipoEquipo, TipoEvento, TipoMovimiento, Ubicacion, UnidadCapacidad, UnidadMedida } from '@egt/domain';
+import { bigint, boolean, char, date, integer, jsonb, numeric, pgTable, pgView, smallint, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import type { EstadoEquipo, EstadoVidaUtil, InicioVidaUtil, OrigenSerial, Rol, TipoEntrega, TipoEquipo, TipoEvento, TipoMovimiento, Ubicacion, UnidadCapacidad, UnidadMedida } from '@egt/domain';
 
 // rev lo asigna un trigger; el default solo evita que TypeScript lo exija.
 const rev = () => bigint('rev', { mode: 'number' }).notNull().default(0);
@@ -63,6 +63,9 @@ export const equipos = pgTable('equipos', {
   zona: varchar('zona', { length: 120 }),
   garantiaHasta: date('garantia_hasta'),
   descripcion: varchar('descripcion', { length: 300 }),
+  fechaFabricacion: date('fecha_fabricacion'),
+  /** null = la vida útil de su tipo (vida_util_tipos). */
+  vidaUtilAnios: numeric('vida_util_anios', { precision: 4, scale: 1, mode: 'number' }),
   pendientes: text('pendientes').array().notNull().default([]),
   estado: text('estado').$type<EstadoEquipo>().notNull(),
   ubicacion: text('ubicacion').$type<Ubicacion>().notNull(),
@@ -230,3 +233,26 @@ export const zonasUbicacion = pgTable('zonas_ubicacion', {
   municipioCodigo: varchar('municipio_codigo', { length: 5 }).notNull(),
   actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Vida útil sugerida por tipo de equipo; la cambia el administrador. */
+export const vidaUtilTipos = pgTable('vida_util_tipos', {
+  tipo: text('tipo').$type<TipoEquipo>().primaryKey(),
+  anios: numeric('anios', { precision: 4, scale: 1, mode: 'number' }).notNull(),
+  actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Vida útil y valor actual de cada equipo (vista de la migración 0009, se
+ * calcula al consultar con la fecha de hoy en Colombia).
+ */
+export const equiposVida = pgView('equipos_vida', {
+  equipoId: uuid('equipo_id').notNull(),
+  vidaUtilAnios: numeric('vida_util_anios', { precision: 4, scale: 1, mode: 'number' }),
+  vidaUtilDelTipo: boolean('vida_util_del_tipo').notNull(),
+  inicio: date('inicio').notNull(),
+  inicioDesde: text('inicio_desde').$type<InicioVidaUtil>().notNull(),
+  fin: date('fin'),
+  estadoVida: text('estado_vida').$type<EstadoVidaUtil>(),
+  diasRestantes: integer('dias_restantes'),
+  valorActual: numeric('valor_actual', { mode: 'number' }),
+}).existing();

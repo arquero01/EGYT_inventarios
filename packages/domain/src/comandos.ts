@@ -9,6 +9,7 @@ import {
 import { errorValidacion, type DetalleError, type ErrorDominio } from './errores.ts';
 import type { CodigoMensaje } from './mensajes.ts';
 import { esFechaFutura, esFechaValida, normalizarNit, normalizarSerial } from './utilidades.ts';
+import { VIDA_UTIL_MAXIMA, VIDA_UTIL_MINIMA } from './vidaUtil.ts';
 
 /**
  * Toda escritura del sistema es un "comando": una operación con un id único
@@ -51,6 +52,12 @@ const fechaPasada = z
   .string({ error: OBLIGATORIO })
   .refine(esFechaValida, 'Debe ser una fecha válida con formato AAAA-MM-DD')
   .refine((f) => !esFechaFutura(f), 'No puede ser una fecha futura');
+
+/** Vida útil en años (admite medios años: 2,5). */
+const vidaUtil = z
+  .number({ error: 'Debe ser un número' })
+  .min(VIDA_UTIL_MINIMA, `Mínimo ${String(VIDA_UTIL_MINIMA).replace('.', ',')} años`)
+  .max(VIDA_UTIL_MAXIMA, `Máximo ${VIDA_UTIL_MAXIMA} años`);
 
 const ubicacion = z.object({
   vereda: texto(100),
@@ -101,8 +108,14 @@ export const registrarIngreso = z
     bodegaId: id,
     compra: datosCompra,
     valorPagado: z.number({ error: 'Debe ser un número' }).positive('Debe ser mayor a cero'),
+    fechaFabricacion: fechaPasada.optional(),
+    /** Sin valor, se usa la vida útil de su tipo (Configuración). */
+    vidaUtilAnios: vidaUtil.optional(),
   })
   .superRefine((d, ctx) => {
+    if (d.fechaFabricacion && d.fechaFabricacion > d.compra.fechaCompra) {
+      ctx.addIssue({ code: 'custom', path: ['fechaFabricacion'], message: 'No puede ser posterior a la fecha de compra' });
+    }
     if (d.origenSerial === 'PROVEEDOR') {
       if (!d.serial) {
         ctx.addIssue({ code: 'custom', path: ['serial'], message: OBLIGATORIO });
@@ -170,6 +183,8 @@ export const importarHistorico = z
       .optional(),
     valorPagado: z.number({ error: 'Debe ser un número' }).positive('Debe ser mayor a cero').optional(),
     garantiaHasta: fechaOpcional,
+    fechaFabricacion: fechaPasadaOpcional,
+    vidaUtilAnios: vidaUtil.optional(),
     estado: z.enum(ESTADOS_EQUIPO, { error: 'Estado no permitido' }),
     usuario: z
       .object({
@@ -253,6 +268,14 @@ export const editarEquipo = z
     zona: textoEditable(120),
     garantiaHasta: z.string().refine(esFechaValida, 'Debe ser una fecha válida con formato AAAA-MM-DD').nullable().optional(),
     valorPagado: numeroEditable,
+    fechaFabricacion: z
+      .string()
+      .nullable()
+      .optional()
+      .refine((f) => !f || (esFechaValida(f) && !esFechaFutura(f)), 'Debe ser una fecha válida y no futura')
+      .transform((v) => (v ? v : v === '' ? null : v)),
+    /** null vuelve a la vida útil de su tipo. */
+    vidaUtilAnios: vidaUtil.nullable().optional(),
     /** null quita la compra del equipo. La factura se comparte entre equipos: se busca o se crea otra. */
     compra: z
       .object({

@@ -31,7 +31,9 @@ export type ClaveColumna =
   | 'nit'
   | 'factura'
   | 'fechaCompra'
-  | 'valorPagado';
+  | 'valorPagado'
+  | 'fechaFabricacion'
+  | 'vidaUtilAnios';
 
 export interface Columna {
   clave: ClaveColumna;
@@ -56,6 +58,8 @@ export const COLUMNAS: Columna[] = [
   { clave: 'factura', titulo: 'Factura', obligatoria: true, ayuda: 'Número de la factura de compra', alias: ['numero de factura', 'no factura', 'n factura', 'factura de compra'] },
   { clave: 'fechaCompra', titulo: 'Fecha de compra', obligatoria: true, ayuda: 'Fecha de la factura, por ejemplo 15/03/2026', alias: ['fecha compra', 'fecha factura', 'fecha'] },
   { clave: 'valorPagado', titulo: 'Valor pagado', obligatoria: true, ayuda: 'Lo que costó esta unidad, en pesos', alias: ['valor', 'precio', 'costo', 'valor unitario', 'precio unitario'] },
+  { clave: 'fechaFabricacion', titulo: 'Fecha de fabricación', obligatoria: false, ayuda: 'Opcional. Viene en la etiqueta o la ficha del equipo', alias: ['fecha fabricacion', 'fabricacion', 'fecha de fabricacion', 'fabricado'] },
+  { clave: 'vidaUtilAnios', titulo: 'Vida útil (años)', obligatoria: false, ayuda: 'Opcional. Vacío: la vida útil de su tipo', alias: ['vida util', 'vida util anos', 'anos de vida util', 'vida util en anos'] },
 ];
 
 export const MAXIMO_FILAS = 2000;
@@ -233,6 +237,8 @@ const TITULO: Record<string, string> = {
   'compra.numeroFactura': 'Factura',
   'compra.fechaCompra': 'Fecha de compra',
   valorPagado: 'Valor pagado',
+  fechaFabricacion: 'Fecha de fabricación',
+  vidaUtilAnios: 'Vida útil (años)',
 };
 
 function buscarEncabezados(datos: Celda[][]) {
@@ -344,6 +350,8 @@ export function leerHoja(
         fechaCompra: fecha(valor('fechaCompra')) ?? '',
       },
       valorPagado: numero(valor('valorPagado')),
+      ...(vacia(valor('fechaFabricacion')) ? {} : { fechaFabricacion: fecha(valor('fechaFabricacion')) ?? originales.fechaFabricacion }),
+      ...(vacia(valor('vidaUtilAnios')) ? {} : { vidaUtilAnios: numero(valor('vidaUtilAnios')) }),
     };
 
     const id = contexto.nuevoId();

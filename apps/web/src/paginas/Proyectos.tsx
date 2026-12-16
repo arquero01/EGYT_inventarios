@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { nuevoId } from '../api.ts';
 import { cantidad, fecha, hoy } from '../formato.ts';
 import { useFormulario, useLectura } from '../ganchos.ts';
-import type { FichaProyecto, ListaMovimientos, ProyectoEnLista } from '../tipos.ts';
+import type { FichaProyecto, ListaMovimientos, ProyectoEnLista, ValorInventario } from '../tipos.ts';
 import { Area, Boton, BotonEnlace, Cajon, Campo, ErrorFormulario, FilaVinculada, InsigniaEstado, Lectura, Pagina, Seccion, Vacio } from '../ui/componentes.tsx';
-import { ListaGuias, ListaZonas, RepartoEquipos, TablaPorTipo } from '../ui/Tablero.tsx';
+import { ListaGuias, ListaValor, ListaZonas, NotaValor, RepartoEquipos, RepartoValor, SelectorVista, TablaPorTipo, TablaValorPorTipo, useVista } from '../ui/Tablero.tsx';
 
 /** RF-01, RF-02 y RF-05: proyectos de electrificación y sus equipos. */
 export function Proyectos() {
@@ -137,6 +137,8 @@ export function Proyecto() {
   const ficha = useLectura<FichaProyecto>(`/proyectos/${id}`);
   const guias = useLectura<ListaMovimientos>(`/movimientos?proyectoId=${id}&porPagina=6`);
   const filtro = `proyectoId=${id}`;
+  const [ver, setVer] = useVista();
+  const valor = useLectura<ValorInventario>(ver === 'valor' ? `/inventario/valor?proyectoId=${id}` : null);
   return (
     <Lectura estado={ficha}>
       {(d) => (
@@ -176,15 +178,37 @@ export function Proyecto() {
               Despache equipos desde una bodega, ingrese equipos nuevos para el proyecto o asígneselo a los equipos del histórico desde su hoja de vida.
             </Vacio>
           ) : (
-            <RepartoEquipos r={d.resumen} filtro={filtro} texto="equipos en el proyecto" />
+            <>
+              <SelectorVista ver={ver} alCambiar={setVer} />
+              {ver === 'valor' ? (
+                <Lectura estado={valor}>{(v) => <RepartoValor v={v} filtro={filtro} />}</Lectura>
+              ) : (
+                <RepartoEquipos r={d.resumen} filtro={filtro} texto="equipos en el proyecto" />
+              )}
+            </>
           )}
 
-          <div className="columnas">
-            <Seccion titulo="Equipos por tipo">
-              <TablaPorTipo datos={d.porTipo} filtro={filtro} />
+          {ver === 'valor' ? (
+            <Seccion titulo="Valor por tipo de equipo">
+              <Lectura estado={valor}>{(v) => <TablaValorPorTipo datos={v.porTipo} filtro={filtro} />}</Lectura>
+              <NotaValor />
             </Seccion>
+          ) : null}
+          <div className="columnas">
+            {ver === 'valor' ? null : (
+              <Seccion titulo="Equipos por tipo">
+                <TablaPorTipo datos={d.porTipo} filtro={filtro} />
+              </Seccion>
+            )}
             <div>
-              {d.porZona.length > 0 ? (
+              {ver === 'valor' && valor.datos ? (
+                <Seccion titulo="Valor por zona">
+                  <ListaValor
+                    datos={valor.datos.porZona.map((z) => ({ ...z, clave: z.zona, nombre: z.zona }))}
+                    enlaceDe={(zona) => `/inventario?${filtro}&zona=${encodeURIComponent(zona)}`}
+                  />
+                </Seccion>
+              ) : d.porZona.length > 0 ? (
                 <Seccion titulo="Equipos por zona">
                   <ListaZonas datos={d.porZona} filtro={filtro} />
                 </Seccion>

@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cifrarContrasena, verificarContrasena } from '../src/auth/contrasenas.ts';
 import { LimiteIntentos } from '../src/auth/limite.ts';
-import { comando, crearEntorno, datosBodega, datosIngreso, datosProyecto, uuid, type Entorno } from './entorno.ts';
+import { recuperarCuentaPrincipal } from '../src/auth/servicio.ts';
+import { ADMIN_PRUEBAS, comando, crearEntorno, datosBodega, datosIngreso, datosProyecto, uuid, type Entorno } from './entorno.ts';
 
 const json = (r: { body: string }) => JSON.parse(r.body);
 
@@ -322,5 +323,26 @@ describe('Cuenta principal y cuentas por autorizar', () => {
     const noSe = await e.app.inject({ method: 'DELETE', url: `/usuarios/${marta.id}` });
     expect(noSe.statusCode).toBe(409);
     expect(json(noSe).error.codigo).toBe('AUTH-15');
+  });
+
+  // Va de última: deja sin efecto la sesión de la cuenta principal que usan las demás pruebas.
+  it('si nadie recuerda la contraseña de la principal, se recupera desde el computador de los datos', async () => {
+    const entrar = (contrasena: string) => e.sinSesion({ method: 'POST', url: '/auth/ingresar', payload: { correo: ADMIN_PRUEBAS.correo, contrasena } });
+    for (let i = 0; i < 10; i++) await entrar(`no-me-acuerdo-${i}`);
+    expect((await entrar(ADMIN_PRUEBAS.contrasena)).statusCode).toBe(429);
+
+    const r = await recuperarCuentaPrincipal(e.conexion.db);
+    e.app.reiniciarIntentos();
+    expect(r.usuario).toMatchObject({ correo: ADMIN_PRUEBAS.correo, rol: 'ADMIN', activo: true, principal: true });
+    expect(r.contrasenaTemporal.length).toBeGreaterThanOrEqual(10);
+
+    // La sesión abierta se cerró y la contraseña anterior ya no sirve; la temporal sí.
+    expect((await e.app.inject({ method: 'GET', url: '/auth/yo' })).statusCode).toBe(401);
+    expect((await entrar(ADMIN_PRUEBAS.contrasena)).statusCode).toBe(401);
+    const sesion = await entrar(r.contrasenaTemporal);
+    expect(sesion.statusCode).toBe(200);
+    expect(json(sesion).usuario.principal).toBe(true);
+    // No hay ninguna ruta en la red para hacer esto.
+    expect((await e.sinSesion({ method: 'POST', url: '/auth/recuperar' })).statusCode).toBe(404);
   });
 });

@@ -83,6 +83,8 @@ export const importarHistorico: Manejador<'IMPORTAR_HISTORICO'> = async (tx, c) 
     compraId,
     valorPagado: p.valorPagado ?? null,
     garantiaHasta: p.garantiaHasta ?? null,
+    fechaFabricacion: p.fechaFabricacion ?? null,
+    vidaUtilAnios: p.vidaUtilAnios ?? null,
     estado: p.estado,
     ubicacion: enBodega ? ('BODEGA' as const) : ('CAMPO' as const),
     bodegaId: enBodega ? bodega!.id : null,

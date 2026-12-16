@@ -2196,7 +2196,7 @@ a.cifra:hover {
   overflow: hidden;
 }
 
-.rotulo {
+.mapa-rotulos .rotulo {
   position: absolute;
   top: 0;
   left: 0;
@@ -2209,12 +2209,12 @@ a.cifra:hover {
     0 0 4px #fff;
 }
 
-.rotulo-zona {
+.mapa-rotulos .rotulo-zona {
   font-size: 12.5px;
   font-weight: 700;
 }
 
-.rotulo-zona.elegida {
+.mapa-rotulos .rotulo-zona.elegida {
   padding: 3px 6px;
   border-radius: 4px;
   background: var(--noche);
@@ -2222,14 +2222,14 @@ a.cifra:hover {
   text-shadow: none;
 }
 
-.rotulo-depto {
+.mapa-rotulos .rotulo-depto {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: #6f86a0;
 }
 
-.rotulo-mpio {
+.mapa-rotulos .rotulo-mpio {
   font-size: 11.5px;
   color: #3d5368;
 }
@@ -2496,4 +2496,112 @@ a.cifra:hover {
 .tarjeta-datos {
   margin-top: 16px;
   padding: 0;
+}
+
+/* ── Ver por cantidad o por valor ─────────────────────────────────────── */
+.selector-vista {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--superficie);
+  font-size: var(--t-s);
+}
+
+.selector-vista > .suave {
+  padding: 0 8px 0 10px;
+}
+
+.selector-vista button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.selector-vista button:hover {
+  background: var(--papel);
+}
+
+.selector-vista button.activo {
+  background: var(--noche);
+  color: #fff;
+}
+
+.selector-vista button:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 1px;
+}
+
+.lista-valor li > a .secundaria,
+.lista-valor li > .num .secundaria {
+  display: block;
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--tinta-suave);
+}
+
+.lista-valor li > .num {
+  text-align: right;
+  font-weight: 600;
+}
+
+.vida-PROXIMA {
+  color: var(--atencion-tinta);
+  font-weight: 600;
+}
+
+.vida-CUMPLIDA {
+  color: var(--peligro);
+  font-weight: 600;
+}
+
+.vida-util-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vida-util-form input {
+  width: 90px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  font: inherit;
+  text-align: right;
+}
+
+.texto-exito {
+  color: var(--exito);
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+.dato-cambio {
+  display: inline-block;
+  margin: 0 12px 2px 0;
+  font-size: var(--t-s);
+  white-space: nowrap;
+}
+
+.texto-error {
+  color: var(--peligro);
+  font-size: var(--t-s);
+}
+
+.datos dd .secundaria {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--tinta-suave);
 }

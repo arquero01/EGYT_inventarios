@@ -61,6 +61,9 @@ export function Ingreso() {
           ¿No tiene cuenta? <Link to="/registro">Regístrese</Link>
         </p>
         <p>¿Olvidó su contraseña? Pídale a un administrador que la restablezca desde Cuentas.</p>
+        <p>
+          ¿Es la cuenta principal? En el computador de la oficina, abra el programa y use el menú <b>Archivo → Recuperar acceso del administrador</b>.
+        </p>
       </div>
     </Puerta>
   );

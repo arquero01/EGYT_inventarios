@@ -11,13 +11,14 @@ import {
   normalizarSerial,
   type CodigoMensaje,
   type EstadoEquipo,
+  type EstadoVidaUtil,
   type MovimientoEquipo,
   type TipoEntrega,
   type TipoEquipo,
   type Ubicacion,
 } from '@egt/domain';
 import type { Ejecutor } from '../db/cliente.ts';
-import { bodegas, compras, equipos, eventosEquipo, instalaciones, proyectos, usuariosFinales } from '../db/esquema.ts';
+import { bodegas, compras, equipos, equiposVida, eventosEquipo, instalaciones, proyectos, usuariosFinales } from '../db/esquema.ts';
 
 export interface FiltrosEquipos {
   estado?: EstadoEquipo | undefined;
@@ -35,6 +36,8 @@ export interface FiltrosEquipos {
   entrega?: TipoEntrega | undefined;
   /** true: solo equipos sin proyecto asignado. */
   sinProyecto?: boolean | undefined;
+  /** Solo los que tienen la vida útil próxima a cumplirse o ya cumplida. */
+  vidaUtil?: 'PROXIMA' | 'CUMPLIDA' | undefined;
   q?: string | undefined;
   pagina: number;
   porPagina: number;
@@ -79,6 +82,9 @@ function condiciones(f: FiltrosEquipos): SQL | undefined {
   if (f.sinProyecto) lista.push(isNull(equipos.proyectoId));
   if (f.entrega) {
     lista.push(sql`EXISTS (SELECT 1 FROM instalaciones ie WHERE ie.equipo_id = "equipos"."id" AND ie.tipo_entrega = ${f.entrega})`);
+  }
+  if (f.vidaUtil) {
+    lista.push(sql`EXISTS (SELECT 1 FROM equipos_vida ev WHERE ev.equipo_id = "equipos"."id" AND ev.estado_vida = ${f.vidaUtil})`);
   }
   if (f.verificar) lista.push(sql`EXISTS (SELECT 1 FROM unnest(${equipos.pendientes}) AS p WHERE p LIKE 'Verificar%')`);
   if (f.garantia) {
@@ -169,6 +175,11 @@ export async function listarEquipos(db: Ejecutor, f: FiltrosEquipos) {
       usuarioNombre: usuariosFinales.nombre,
       usuarioCedula: usuariosFinales.cedula,
       tipoEntrega: instalaciones.tipoEntrega,
+      valorPagado: equipos.valorPagado,
+      fechaFabricacion: equipos.fechaFabricacion,
+      vidaUtilPropia: equipos.vidaUtilAnios,
+      valorActual: sql<string | null>`(SELECT ev.valor_actual FROM equipos_vida ev WHERE ev.equipo_id = "equipos"."id")`,
+      estadoVida: sql<string | null>`(SELECT ev.estado_vida FROM equipos_vida ev WHERE ev.equipo_id = "equipos"."id")`,
     })
     .from(equipos)
     .leftJoin(proyectos, eq(proyectos.id, equipos.proyectoId))
@@ -203,6 +214,12 @@ export async function listarEquipos(db: Ejecutor, f: FiltrosEquipos) {
       usuarioFinal: e.usuarioId ? { id: e.usuarioId, nombre: e.usuarioNombre, cedula: e.usuarioCedula } : null,
       /** Cómo se entregó en su instalación actual (null si no está instalado). */
       tipoEntrega: e.tipoEntrega ?? null,
+      valorPagado: e.valorPagado,
+      fechaFabricacion: e.fechaFabricacion,
+      /** Vida útil propia del equipo (null = usa la de su tipo). */
+      vidaUtilPropia: e.vidaUtilPropia,
+      valorActual: e.valorActual === null ? null : Number(e.valorActual),
+      estadoVida: (e.estadoVida ?? null) as EstadoVidaUtil | null,
     })),
     paginacion: {
       pagina: f.pagina,
@@ -231,6 +248,7 @@ export async function hojaDeVida(db: Ejecutor, idOSerial: string) {
     .where(filtro);
   if (!fila) throw errorNoEncontrado('RF-16');
   const { equipo, proyecto, compra, bodega } = fila;
+  const [vida] = await db.select().from(equiposVida).where(eq(equiposVida.equipoId, equipo.id));
 
   const historialInstalaciones = await db
     .select({ instalacion: instalaciones, usuario: usuariosFinales })
@@ -314,6 +332,20 @@ export async function hojaDeVida(db: Ejecutor, idOSerial: string) {
       estado: equipo.estado,
       estadoNombre: NOMBRE_ESTADO[equipo.estado],
       fechaIngreso: equipo.fechaIngreso,
+      fechaFabricacion: equipo.fechaFabricacion,
+      /** Vida útil y valor actual estimado (depreciación en línea recta). */
+      vidaUtil: vida
+        ? {
+            anios: vida.vidaUtilAnios,
+            delTipo: vida.vidaUtilDelTipo,
+            inicio: vida.inicio,
+            inicioDesde: vida.inicioDesde,
+            fin: vida.fin,
+            estado: vida.estadoVida,
+            diasRestantes: vida.diasRestantes,
+            valorActual: vida.valorActual,
+          }
+        : null,
       ubicacion: equipo.ubicacion,
       bodega: bodega ? { id: bodega.id, nombre: bodega.nombre, municipio: bodega.municipio } : null,
       // Un equipo del histórico sin proyecto puede recibir uno en cualquier estado (menos de baja).

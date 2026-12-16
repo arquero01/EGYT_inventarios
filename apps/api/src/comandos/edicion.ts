@@ -18,6 +18,7 @@ type Estado = {
   potencia: number | null;
   zona: string | null;
   garantiaHasta: string | null;
+  fechaFabricacion: string | null;
   valorPagado: number | null;
   proyectoId: string | null;
   compra: { proveedor: string; numeroFactura: string | null; fechaCompra: string | null; nit: string | null } | null;
@@ -30,6 +31,7 @@ const LLENO: Record<string, (e: Estado) => boolean> = {
   potencia: (e) => e.potencia !== null,
   zona: (e) => Boolean(e.zona),
   'fin de garantía': (e) => Boolean(e.garantiaHasta),
+  'fecha de fabricación': (e) => Boolean(e.fechaFabricacion),
   valor: (e) => e.valorPagado !== null,
   proyecto: (e) => e.proyectoId !== null,
   proveedor: (e) => Boolean(e.compra?.proveedor),
@@ -98,6 +100,8 @@ export const editarEquipo: Manejador<'EDITAR_EQUIPO'> = async (tx, c) => {
   anotar('zona', 'zona', p.zona);
   anotar('fin de garantía', 'garantiaHasta', p.garantiaHasta);
   anotar('valor pagado', 'valorPagado', p.valorPagado);
+  anotar('fecha de fabricación', 'fechaFabricacion', p.fechaFabricacion);
+  anotar('vida útil (años)', 'vidaUtilAnios', p.vidaUtilAnios);
 
   const potencia = nuevo.potencia !== undefined ? nuevo.potencia : equipo.potencia;
   const unidad = nuevo.unidad !== undefined ? nuevo.unidad : equipo.unidad;
@@ -222,6 +226,7 @@ export const editarEquipo: Manejador<'EDITAR_EQUIPO'> = async (tx, c) => {
     potencia,
     zona: nuevo.zona !== undefined ? nuevo.zona : equipo.zona,
     garantiaHasta: nuevo.garantiaHasta !== undefined ? nuevo.garantiaHasta : equipo.garantiaHasta,
+    fechaFabricacion: nuevo.fechaFabricacion !== undefined ? nuevo.fechaFabricacion : equipo.fechaFabricacion,
     valorPagado: nuevo.valorPagado !== undefined ? nuevo.valorPagado : equipo.valorPagado,
     proyectoId: equipo.proyectoId,
     compra: compraFinal,
